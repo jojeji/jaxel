@@ -214,5 +214,11 @@
   "toolbar.nameCopied": "Name copied",
   "menuBar.fullscreen": "Full screen",
   "shortcut.zoom": "Font size",
-  "shortcut.mouseWheel": "Wheel"
+  "shortcut.mouseWheel": "Wheel",
+  "jsonl.readOnly": "Read-only (JSONL)",
+  "jsonl.invalidLine": "Line {line}: invalid JSON",
+  "jsonl.invalidOne": "{n} invalid line",
+  "jsonl.invalidMany": "{n} invalid lines",
+  "jsonl.jumpToFirst": "Jump to first",
+  "jsonl.saveAsNotPossible": "The .jsonl/.ndjson extension is not possible: Jaxel can only view JSONL files, not write them."
 }

@@ -19,6 +19,7 @@ import {
   type JaxelDocument,
   type PathSegment,
   type XmlFraming,
+  isReadOnlyFormat,
 } from "@jaxel/core";
 
 export interface OpenDocumentState {
@@ -106,7 +107,13 @@ const NEW_DOCUMENT_SKELETON: Record<DocFormat, string> = {
   // and saving now reproduces that span verbatim instead of always appending one.
   xml: '<?xml version="1.0" encoding="UTF-8"?>\n<root></root>\n',
   json: "{}",
+  // JSONL is view-only (docs/entscheidungen.md "JSONL … nur ansehen"): "Neu" never offers it, so
+  // this entry only completes the record — an empty file is a valid, empty JSONL document.
+  jsonl: "",
 };
+
+/** What a conversion can produce — JSONL is never a target (view-only). */
+export type ConvertTargetFormat = Exclude<DocFormat, "jsonl">;
 
 export function tabKey(filePath: string, focusNodeId: string | null): string {
   // "#" is safe here: node ids are always our own generated "n<number>" tokens (see
@@ -129,7 +136,7 @@ function nextUntitledNumber(docs: OpenDocumentState[]): number {
  */
 function conversionEncoding(
   source: Pick<OpenDocumentState, "encoding" | "bom">,
-  targetFormat: DocFormat,
+  targetFormat: ConvertTargetFormat,
 ): { encoding: string; bom: boolean; declaredAs: string } {
   if (targetFormat === "json") {
     return { encoding: "UTF-8", bom: source.encoding === "UTF-8" && source.bom, declaredAs: "UTF-8" };
@@ -139,9 +146,11 @@ function conversionEncoding(
 }
 
 /** The format a path's extension asks for, or null for anything else (".txt", no extension).
- * Also what "Speichern unter" reads to decide whether the user is asking for a conversion. */
+ * Also what "Speichern unter" reads to decide whether the user is asking for a conversion.
+ * `.jsonl`/`.ndjson` (any case) open as JSONL; there is deliberately no content sniffing for it. */
 export function formatOfExtension(path: string): DocFormat | null {
   const lower = path.toLowerCase();
+  if (lower.endsWith(".jsonl") || lower.endsWith(".ndjson")) return "jsonl";
   if (lower.endsWith(".json")) return "json";
   if (lower.endsWith(".xml")) return "xml";
   return null;
@@ -177,6 +186,8 @@ export function sourceTextOf(target: OpenDocumentState, focusNode: DocNode | nul
 }
 
 export function serializeForSave(target: OpenDocumentState): string {
+  // View-only: the file text IS the document, there is nothing to serialize (and no save).
+  if (target.format === "jsonl") return target.sourceText;
   return target.format === "xml"
     ? serializeXmlMinimal(target.sourceText, {
         root: target.document.root,
@@ -255,7 +266,7 @@ export class Workspace {
   saveFile = async (path?: string): Promise<void> => {
     const targetPath = path ?? Workspace.active(this.snapshot).tab?.filePath;
     const target = this.findDoc(targetPath);
-    if (!target) return;
+    if (!target || isReadOnlyFormat(target.format)) return; // view-only: never written back
     const text = serializeForSave(target);
     const revision = target.document.revision;
     const stat = await this.host.writeTextFile(target.filePath, text, target.encoding, target.bom);
@@ -267,7 +278,7 @@ export class Workspace {
    * any foci) pointing at it follows. */
   saveFileAs = async (currentPath: string, newPath: string): Promise<void> => {
     const target = this.findDoc(currentPath);
-    if (!target) return;
+    if (!target || isReadOnlyFormat(target.format)) return; // view-only: never written back
     const text = serializeForSave(target);
     const revision = target.document.revision;
     const stat = await this.host.writeTextFile(newPath, text, target.encoding, target.bom);
@@ -305,12 +316,12 @@ export class Workspace {
   convertSaveAs = async (
     currentPath: string,
     newPath: string,
-    targetFormat: DocFormat,
+    targetFormat: ConvertTargetFormat,
     selectionSegments: PathSegment[] | null,
     expandedSegmentsList: PathSegment[][],
   ): Promise<ResolvedView> => {
     const target = this.findDoc(currentPath);
-    if (!target) return { selectedId: null, expandedIds: [] };
+    if (!target || isReadOnlyFormat(target.format)) return { selectedId: null, expandedIds: [] };
 
     const { encoding, bom, declaredAs } = conversionEncoding(target, targetFormat);
     const text = convertDocument({

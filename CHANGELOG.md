@@ -11,6 +11,12 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- JSONL-/NDJSON-Dateien (`.jsonl`, `.ndjson`, z. B. MongoDB-Logs) lassen sich nur ansehen: ein
+  Datensatz je Zeile im Baum, mit Suche, Filter, Fokus, Quelltext und Kopieren. Defekte Zeilen
+  erscheinen als Fehlerzeile mit Hinweis „Zur ersten springen“; die Datei ist schreibgeschützt.
+
 ## [0.11.0] - 2026-11-05
 
 ### Hinzugefügt

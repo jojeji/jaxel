@@ -21,7 +21,7 @@ punktuell bearbeiten und Knotenpfade kopieren müssen.
   die Kommandozeile akzeptieren außerdem `.ext`; Jaxel erkennt bei dieser Endung XML oder JSON
   anhand des Inhalts.
 - **„Öffnen mit" aus dem Dateimanager (Linux)**: Nach der Installation über das `.deb`-/`.rpm`-Paket
-  ist Jaxel für XML-, JSON- und `.ext`-Dateien als Programm registriert und erscheint im
+  ist Jaxel für XML-, JSON-, JSONL-/NDJSON- und `.ext`-Dateien als Programm registriert und erscheint im
   „Öffnen mit"-Menü des Dateimanagers (ggf. einmal ab- und wieder anmelden, falls der
   Dateimanager die Liste noch gecacht hat). Läuft Jaxel bereits, öffnet die Datei als
   neuer Tab im laufenden Fenster, und das Fenster kommt nach vorn.
@@ -130,6 +130,32 @@ eigenen Datei- und Fensteraktionen.
 Wird in einem eingebetteten Dokument ein Base64-PDF erkannt, übergibt Jaxel die dekodierten Bytes
 an die Extension; diese öffnet sie im vorhandenen PDF-Viewer. Standalone schreibt Jaxel den
 dekodierten Inhalt weiterhin temporär und öffnet ihn mit dem Standardprogramm des Betriebssystems.
+
+## JSONL-Dateien ansehen (z. B. MongoDB-Logs)
+
+Dateien mit der Endung `.jsonl` oder `.ndjson` (egal ob groß oder klein geschrieben) öffnet Jaxel
+als **JSON Lines**: ein JSON-Wert pro Zeile, wie ihn MongoDB seit Version 4.4 im Log schreibt.
+Es gibt keine Inhaltserkennung — eine Logdatei mit anderer Endung öffnet wie bisher.
+
+- **Darstellung:** Wie ein JSON-Array auf oberster Ebene — unter der Wurzel `$root` steht ein
+  Eintrag `$root` je Datensatz (Zeile). Pfade lauten daher `$root[3].attr.durationMillis`.
+  Leerzeilen werden ignoriert; Windows-Zeilenenden, ein BOM am Anfang und ein fehlendes Newline am
+  Ende sind kein Problem. Baum, Suche, Filter, Fokus-Ansicht, Quelltext und alle Kopieraktionen
+  funktionieren wie bei JSON.
+- **Fehlerhafte Zeilen:** Die Datei öffnet trotzdem. An der Stelle einer ungültigen Zeile steht
+  ein rot hinterlegter Eintrag „Zeile 17: ungültiges JSON“ mit dem Rohtext der Zeile; die Meldung
+  des Parsers (mit Position in der Zeile) erscheint als Tooltip. Oben zeigt eine Leiste „N
+  fehlerhafte Zeile(n)“ mit **Zur ersten springen** (wählt den Eintrag aus und scrollt hin; in
+  einer Fokus-Ansicht gibt es den Knopf nicht).
+- **Schreibgeschützt:** Die Leiste zeigt „Schreibgeschützt (JSONL)“. Umbenennen, Werte ändern,
+  Anlegen, Löschen, Duplizieren, Einfügen, Drag&Drop, Rückgängig/Wiederholen, Alle ersetzen,
+  Speichern und Speichern unter sind abgeschaltet (Menüs, Toolbar, Kontextmenü und Tastenkürzel).
+  Kopieren, Suchen, Filtern, Fokus-Ansicht und Quelltext bleiben nutzbar.
+- **Wachsende Logs:** Ändert sich die Datei, während sie offen ist, gilt das normale Verhalten bei
+  externen Änderungen: Jaxel fragt beim Zurückkehren ins Fenster nach „Neu laden“ — oder lädt still
+  neu, wenn die Einstellung „Automatisch neu laden“ an ist.
+- **Neu anlegen / Umwandeln:** Gibt es für JSONL nicht. „Speichern unter“ einer XML- oder
+  JSON-Datei mit der Endung `.jsonl`/`.ndjson` lehnt Jaxel ab.
 
 ## Quelltext anzeigen
 

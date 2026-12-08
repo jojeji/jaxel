@@ -9,7 +9,7 @@ import { createSetAttributeCommand } from "./set-attribute.js";
 import { createCompositeCommand } from "./composite.js";
 import { isValidCommentText } from "./comment.js";
 import { isValidXmlName } from "../format/convert.js";
-import type { DocFormat } from "../model/document.js";
+import { isReadOnlyFormat, type DocFormat } from "../model/document.js";
 
 export interface ReplaceAllResult {
   /** `null` when nothing matched — nothing to execute, no empty no-op undo step. */
@@ -40,6 +40,7 @@ export function createReplaceAllCommand(
   /** Decides the name rule: XML names must stay valid XML names, JSON keys are free. */
   format: DocFormat = "xml",
 ): ReplaceAllResult {
+  if (isReadOnlyFormat(format)) return { command: null, replacementCount: 0, skippedInComments: 0, skippedInvalidNames: 0 };
   const plans = planReplacements(searchRoot, options, replacement);
   if (plans.length === 0) return { command: null, replacementCount: 0, skippedInComments: 0, skippedInvalidNames: 0 };
 

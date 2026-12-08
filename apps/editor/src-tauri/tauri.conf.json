@@ -39,6 +39,12 @@
         "mimeType": "application/json",
         "name": "JSON",
         "description": "JSON-Dokument"
+      },
+      {
+        "ext": ["jsonl", "ndjson"],
+        "mimeType": "application/x-ndjson",
+        "name": "JSONL",
+        "description": "JSON-Lines-Dokument"
       }
     ],
     "linux": {

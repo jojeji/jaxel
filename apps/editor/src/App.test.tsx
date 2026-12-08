@@ -112,7 +112,21 @@ const COMMENTED_XML = `<?xml version="1.0" encoding="UTF-8"?>
   <notiz>Vertrag A--B</notiz>
 </catalog>`;
 
+/** MongoDB-4.4+-Log: ein JSON-Objekt je Zeile; Zeile 3 ist defekt, Zeile 4 leer (CRLF wie unter Windows). */
+const MONGO_JSONL = [
+  '{"t":{"$date":"2024-03-05T08:12:41.002+01:00"},"s":"I","c":"NETWORK","id":22943,"ctx":"listener","msg":"Connection accepted","attr":{"remote":"10.0.0.5:51234"}}',
+  '{"t":{"$date":"2024-03-05T08:12:41.310+01:00"},"s":"W","c":"COMMAND","id":51803,"ctx":"conn17","msg":"Slow query","attr":{"ns":"shop.orders","durationMillis":1523}}',
+  '{"t":{"$date":"2024-03-05T08:12:44.871+01:00"},"s":"E","c":"STORAGE","id":22435,"msg":"abgeschnitten',
+  "",
+  '{"t":{"$date":"2024-03-05T08:13:02.019+01:00"},"s":"I","c":"CONTROL","id":23377,"ctx":"SignalHandler","msg":"Received signal"}',
+].join("\r\n");
+
+const CLEAN_JSONL = '{"c":"NETWORK","msg":"Connection accepted"}\n{"c":"ACCESS","msg":"Authentication succeeded"}\n';
+
 const FILES: Record<string, string> = {
+  "/fake/mongod.log.jsonl": MONGO_JSONL,
+  "/fake/sauber.ndjson": CLEAN_JSONL,
+  "/fake/GROSS.JSONL": CLEAN_JSONL,
   "/fake/sample.xml": SAMPLE_XML,
   "/fake/source.ext": SAMPLE_XML,
   "/fake/kommentare.xml": COMMENTED_XML,
@@ -3449,5 +3463,218 @@ describe("Zoom und Vollbild", () => {
     localStorage.setItem("jaxel.settings", JSON.stringify({ startMaximized: true }));
     renderApp();
     await waitFor(() => expect(windowMock.maximize).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("JSONL (nur ansehen)", () => {
+  async function openJsonl(path = "/fake/mongod.log.jsonl") {
+    vi.mocked(open).mockResolvedValueOnce(path);
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+    await screen.findByText("Schreibgeschützt (JSONL)");
+    return user;
+  }
+
+  /** Die Datensatz-Zeilen (alle `$root`-Knoten unterhalb der Wurzel, ohne Fehlerzeilen). */
+  const recordRows = (): HTMLElement[] =>
+    Array.from(document.querySelectorAll<HTMLElement>(".tree-row"))
+      .filter((row) => row.querySelector(".tree-row__name")?.textContent === "$root")
+      .slice(1);
+  const invalidRows = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(".tree-row--invalid"));
+  const writeCalls = (): unknown[] => vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === "write_text_file");
+
+  it("öffnet .jsonl, .ndjson und .JSONL als JSONL: ein Datensatz je Zeile unter $root", async () => {
+    await openJsonl();
+    expect(recordRows()).toHaveLength(3); // Leerzeile zählt nicht
+    expect(screen.getByText("Zeile 3: ungültiges JSON")).toBeInTheDocument();
+    cleanup();
+    await openJsonl("/fake/sauber.ndjson");
+    expect(recordRows()).toHaveLength(2);
+    cleanup();
+    await openJsonl("/fake/GROSS.JSONL");
+    expect(recordRows()).toHaveLength(2);
+  });
+
+  it("zeigt einen Hinweis zu fehlerhaften Zeilen und springt per Knopf zur ersten", async () => {
+    const user = await openJsonl();
+    expect(screen.getByText("1 fehlerhafte Zeile")).toBeInTheDocument();
+    const bad = invalidRows()[0]!;
+    expect(bad.textContent).toContain("Zeile 3: ungültiges JSON");
+    expect(bad.textContent).toContain('"msg":"abgeschnitten'); // Rohtext der Zeile als Wert
+    expect(bad.getAttribute("title")).toMatch(/position/i); // Parserfehler als Tooltip
+    expect(bad).not.toHaveClass("tree-row--selected");
+
+    await user.click(screen.getByRole("button", { name: "Zur ersten springen" }));
+    await waitFor(() => expect(invalidRows()[0]).toHaveClass("tree-row--selected"));
+  });
+
+  it("zeigt bei einer sauberen Datei nur den Schreibschutz-Hinweis", async () => {
+    await openJsonl("/fake/sauber.ndjson");
+    expect(screen.queryByText(/fehlerhafte Zeile/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zur ersten springen" })).not.toBeInTheDocument();
+  });
+
+  it("sperrt Speichern, Speichern unter und Rückgängig in Menü und per Tastatur", async () => {
+    const user = await openJsonl();
+    await user.click(screen.getByRole("menuitem", { name: "Datei" }));
+    expect(screen.getByRole("menuitem", { name: /^Speichern Strg\+S/ })).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: /Speichern unter/ })).toBeDisabled();
+    await user.keyboard("{Escape}");
+
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "S", ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(writeCalls()).toHaveLength(0);
+    expect(vi.mocked(save)).not.toHaveBeenCalled();
+  });
+
+  it("sperrt alle ändernden Baumaktionen: Entf, F2, Enter, Strg+D, Strg+Plus, Einfügen, Doppelklick, Menüs", async () => {
+    const user = await openJsonl();
+    stubClipboard();
+    readText.mockResolvedValue('{"neu": 1}');
+    await user.click(recordRows()[0]!);
+    const before = document.querySelectorAll(".tree-row").length;
+
+    fireEvent.keyDown(window, { key: "Delete" });
+    fireEvent.keyDown(window, { key: "F2" });
+    fireEvent.keyDown(window, { key: "Enter" });
+    fireEvent.keyDown(window, { key: "d", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "+", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "+", ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(window, { key: "v", ctrlKey: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.querySelectorAll(".tree-row")).toHaveLength(before);
+    expect(document.querySelector(".tree-row input, .tree-row textarea")).toBeNull();
+
+    fireEvent.doubleClick(recordRows()[0]!.querySelector(".tree-row__name")!);
+    expect(document.querySelector(".tree-row input, .tree-row textarea")).toBeNull();
+    expect(recordRows()[0]).toHaveProperty("draggable", false);
+
+    await user.click(screen.getByRole("menuitem", { name: "Bearbeiten" }));
+    for (const name of [/^Rückgängig/, /^Wiederholen|^Wiederherstellen/, /^Kind hinzufügen/, /^Duplizieren/, /^Löschen/, /^Einfügen/]) {
+      const item = screen.queryByRole("menuitem", { name });
+      if (item) expect(item, String(name)).toBeDisabled();
+    }
+    await user.keyboard("{Escape}");
+
+    fireEvent.contextMenu(recordRows()[0]!);
+    await screen.findByRole("menu");
+    for (const name of [/^Kind hinzufügen/, /^Duplizieren/, /^Löschen/, /^Einfügen/, /^Auskommentieren/]) {
+      expect(screen.getByRole("menuitem", { name }), String(name)).toBeDisabled();
+    }
+    expect(screen.getByRole("menuitem", { name: /^Knoten kopieren/ })).toBeEnabled();
+    expect(screen.getByRole("menuitem", { name: /Vollständigen Pfad kopieren/ })).toBeEnabled();
+  });
+
+  it("lässt Kopieren zu: Pfad und Knoten", async () => {
+    const user = await openJsonl();
+    stubClipboard();
+    await user.click(recordRows()[1]!);
+
+    fireEvent.keyDown(window, { key: "C", ctrlKey: true, shiftKey: true });
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^\$root(\.\$root)?(\[1\])?$/));
+    await clickMenuItem(user, "Bearbeiten", "Pfad kopieren");
+    expect(writeText).toHaveBeenLastCalledWith("$root[1]");
+
+    fireEvent.keyDown(window, { key: "c", ctrlKey: true });
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('"msg": "Slow query"')));
+  });
+
+  it("Suche findet Werte in Datensätzen; Ersetzen wird nicht angeboten", async () => {
+    const user = await openJsonl();
+    fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+    const query = await screen.findByPlaceholderText("Suchbegriff…");
+    await user.type(query, "Slow query");
+    expect(await screen.findByText("1/1")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Alle ersetzen" })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Ersetzen durch…")).not.toBeInTheDocument();
+  });
+
+  it("Quelltextansicht ist nur lesbar und springt zur Zeile des Datensatzes", async () => {
+    const user = await openJsonl();
+    await user.click(recordRows()[2]!); // Zeile 5 der Datei (Zeile 4 ist leer)
+    fireEvent.keyDown(window, { key: "u", ctrlKey: true });
+    await screen.findByRole("region", { name: "Quelltext" });
+    await waitFor(() => expect(document.querySelector(".source-row--target")?.getAttribute("data-line")).toBe("5")); // 1-basiert: 5. Zeile der Datei
+    const lines = Array.from(document.querySelectorAll<HTMLElement>(".source-row .source-row__text")).map((el) => el.textContent ?? "");
+    expect(lines).toHaveLength(5);
+    expect(lines[2]).toContain("abgeschnitten");
+    // Schreibschutz-Hinweis bleibt, Strg+S tut auch hier nichts
+    expect(screen.getByText("Schreibgeschützt (JSONL)")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(writeCalls()).toHaveLength(0);
+  });
+
+  it("'Zur ersten springen' verlässt die Quelltextansicht und wählt die Fehlerzeile", async () => {
+    const user = await openJsonl();
+    fireEvent.keyDown(window, { key: "u", ctrlKey: true });
+    await screen.findByRole("region", { name: "Quelltext" });
+    await user.click(screen.getByRole("button", { name: "Zur ersten springen" }));
+    await waitFor(() => expect(invalidRows()[0]).toHaveClass("tree-row--selected"));
+  });
+
+  it("lädt ein wachsendes Log bei externer Änderung neu (Automatik an: still)", async () => {
+    const user = await openJsonl("/fake/sauber.ndjson");
+    await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("checkbox", { name: /Automatisch neu laden/ }));
+    await user.click(screen.getByRole("button", { name: "Schließen" }));
+    expect(recordRows()).toHaveLength(2);
+
+    vi.mocked(invoke).mockImplementation(async (cmd: unknown) => {
+      if (cmd === "stat_file") return { mtimeMs: 2000, size: 999 };
+      if (cmd === "read_text_file") {
+        return { content: CLEAN_JSONL + '{"c":"CONTROL","msg":"neu"}\n', encoding: "UTF-8", mtimeMs: 2000, size: 999 };
+      }
+      if (cmd === "take_pending_open_paths") return [];
+      throw new Error(`unerwarteter invoke-Aufruf: ${String(cmd)}`);
+    });
+    fireEvent(window, new Event("focus"));
+
+    await waitFor(() => expect(recordRows()).toHaveLength(3));
+    expect(screen.queryByText("Datei wurde extern geändert")).not.toBeInTheDocument();
+    expect(screen.getByText("Schreibgeschützt (JSONL)")).toBeInTheDocument();
+  });
+
+  it("fragt bei externer Änderung (Automatik aus) nach und lädt dann neu", async () => {
+    const user = await openJsonl("/fake/sauber.ndjson");
+    vi.mocked(invoke).mockImplementation(async (cmd: unknown) => {
+      if (cmd === "stat_file") return { mtimeMs: 2000, size: 999 };
+      if (cmd === "read_text_file") {
+        return { content: CLEAN_JSONL + "kaputt\n", encoding: "UTF-8", mtimeMs: 2000, size: 999 };
+      }
+      if (cmd === "take_pending_open_paths") return [];
+      throw new Error(`unerwarteter invoke-Aufruf: ${String(cmd)}`);
+    });
+    fireEvent(window, new Event("focus"));
+    await user.click(await screen.findByRole("button", { name: "Neu laden" }));
+    expect(await screen.findByText("Zeile 3: ungültiges JSON")).toBeInTheDocument();
+    expect(screen.getByText("1 fehlerhafte Zeile")).toBeInTheDocument();
+  });
+
+  it("stellt JSONL-Tabs bei der Sitzungswiederherstellung wieder als JSONL her", async () => {
+    localStorage.setItem("jaxel.settings", JSON.stringify({ restoreSession: true }));
+    localStorage.setItem("jaxel.session", JSON.stringify({ paths: ["/fake/mongod.log.jsonl"], activePath: "/fake/mongod.log.jsonl" }));
+    renderApp();
+    expect(await screen.findByText("Schreibgeschützt (JSONL)")).toBeInTheDocument();
+    expect(screen.getByText("Zeile 3: ungültiges JSON")).toBeInTheDocument();
+  });
+
+  it("bietet bei „Neu“ kein JSONL an", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getAllByRole("button", { name: /Neu(es Dokument)?/ })[0]!);
+    expect(screen.queryByText(/JSONL/i)).not.toBeInTheDocument();
+  });
+
+  it("verweigert „Speichern unter“ einer XML-Datei mit der Endung .jsonl", async () => {
+    const user = await openSampleFile();
+    vi.mocked(save).mockResolvedValue("/fake/export.jsonl");
+    await user.keyboard("{Control>}{Shift>}s{/Shift}{/Control}");
+    expect(await screen.findByText(/JSONL-Dateien kann Jaxel nur ansehen/)).toBeInTheDocument();
+    expect(writeCalls()).toHaveLength(0);
+    expect(screen.queryByText("Nach JSON konvertieren?")).not.toBeInTheDocument();
   });
 });

@@ -8,6 +8,7 @@ import {
   findAncestorChain,
   findNodeById,
   getPathSegments,
+  isReadOnlyFormat,
   parseFragments,
   sourceLineOf,
   pathSegmentsOf,
@@ -47,6 +48,7 @@ import { useJaxelDocuments } from "./state/document-store.js";
 import {
   formatOfExtension,
   NotXmlOrJsonError,
+  type ConvertTargetFormat,
   serializeForSave,
   sourceTextOf,
   tabKey,
@@ -101,6 +103,7 @@ import { CloseConfirmDialog } from "./ui/CloseConfirmDialog.js";
 import { ConvertDialog } from "./ui/ConvertDialog.js";
 import { Base64PreviewDialog } from "./ui/Base64PreviewDialog.js";
 import { AboutDialog } from "./ui/AboutDialog.js";
+import { JsonlBanner } from "./ui/JsonlBanner.js";
 
 function isTextInput(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
@@ -206,7 +209,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
   const [convertPrompt, setConvertPrompt] = useState<{
     filePath: string;
     newPath: string;
-    targetFormat: DocFormat;
+    targetFormat: ConvertTargetFormat;
   } | null>(null);
   /** Pending "ungespeicherte Änderungen" question: closing a set of tabs (one or several), or
    * the whole window. `tabs` names each closing tab by document + focus rather than by key,
@@ -332,6 +335,13 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
 
   const trueRoot = activeDoc?.document.root ?? null;
   const revision = activeDoc?.document.revision ?? 0;
+  /** A view-only document (JSONL): every changing action, saving included, is off. */
+  const readOnly = activeDoc !== null && isReadOnlyFormat(activeDoc.format);
+  /** JSONL lines that are not valid JSON, in file order (they are the root's direct children). */
+  const invalidLineNodes = useMemo(
+    () => (readOnly && trueRoot ? trueRoot.children.filter((child) => child.invalidLine !== undefined) : []),
+    [readOnly, trueRoot],
+  );
 
   /**
    * When the active tab is a "focused view ab Knoten X" (docs/entscheidungen.md 2026-07-18
@@ -639,6 +649,22 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     return treeActionBlocker(selectedRows, kind, { format: activeDoc.format, indent: activeDoc.document.indent });
   }
   const actionBlocked = (kind: TreeActionKind): boolean => actionBlocker(kind) !== null;
+
+  /** JSONL banner "Zur ersten springen": selects the first invalid line and scrolls to it
+   * (leaving the source view, which has no rows to select). */
+  function handleJumpToFirstInvalidLine(): void {
+    const first = invalidLineNodes[0];
+    if (!first || !activeTab || !trueRoot) return;
+    setSourceTabIds((current) => {
+      if (!current.has(activeTab.id)) return current;
+      const next = new Set(current);
+      next.delete(activeTab.id);
+      return next;
+    });
+    setExpanded((prev) => new Set(prev).add(trueRoot.id));
+    setSelection(selectOnly(first.id));
+    setRevealNodeId(first.id);
+  }
   const canUndo = activeDoc?.commandBus.canUndo() ?? false;
   const canRedo = activeDoc?.commandBus.canRedo() ?? false;
   const actionContext: ActionContext = {
@@ -649,6 +675,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     canUndo,
     canRedo,
     modalOpen: visibleDialog !== null,
+    readOnly,
     treeActionBlocked: sourceView ? () => true : actionBlocked,
     sourceView,
   };
@@ -952,6 +979,11 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
         : doc.filePath, ["xml", "json"]);
     if (typeof path !== "string") return null; // user cancelled the dialog
     const targetFormat = formatOfExtension(path);
+    if (targetFormat === "jsonl") {
+      // JSONL is view-only: nothing Jaxel writes may carry that extension.
+      setError(t("jsonl.saveAsNotPossible"));
+      return null;
+    }
     if (targetFormat && targetFormat !== doc.format) {
       setConvertPrompt({ filePath: doc.filePath, newPath: path, targetFormat });
       return null;
@@ -1404,10 +1436,10 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
       event.preventDefault();
       switch (action) {
         case "renameStart":
-          if (selectedRow) setEditingField({ nodeId: selectedRow.node.id, field: "name" });
+          if (selectedRow && !readOnly) setEditingField({ nodeId: selectedRow.node.id, field: "name" });
           break;
         case "editValueStart":
-          if (selectedRow) setEditingField({ nodeId: selectedRow.node.id, field: "value" });
+          if (selectedRow && !readOnly) setEditingField({ nodeId: selectedRow.node.id, field: "value" });
           break;
         case "moveDown":
           moveSelection(1);
@@ -1907,6 +1939,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
         hasSelection={searchScopeNode !== null}
         selectedNodeId={searchScopeNode?.id ?? null}
         documentRevision={revision}
+        readOnly={readOnly}
         dockSide={dock}
         onToggleDock={handleToggleSearchDock}
       />
@@ -1991,6 +2024,13 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
         {activeDoc ? (
           <>
             <div className="tree-pane">
+              {readOnly && (
+                <JsonlBanner
+                  invalidCount={invalidLineNodes.length}
+                  // In a focus tab the first invalid line may lie outside the visible subtree.
+                  onJumpToFirst={focus ? undefined : handleJumpToFirstInvalidLine}
+                />
+              )}
               {focus && (
                 <FocusBreadcrumb
                   ancestors={focus.ancestors}
@@ -2034,6 +2074,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
                   }}
                   revealNodeId={revealNodeId}
                   changes={changes}
+                  readOnly={readOnly}
                 />
                 {changes?.truncated && <div className="tree-changes-hint">{t("tree.changesTruncated")}</div>}
                 </>

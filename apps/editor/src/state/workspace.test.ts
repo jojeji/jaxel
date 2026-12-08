@@ -6,7 +6,7 @@ import {
   type PathSegment,
 } from "@jaxel/core";
 import type { HostFileContent, HostFileStat } from "../host.js";
-import { NotXmlOrJsonError, sourceTextOf, Workspace, type WorkspaceHost, type WorkspaceSnapshot } from "./workspace.js";
+import { formatOfExtension, NotXmlOrJsonError, sourceTextOf, Workspace, type WorkspaceHost, type WorkspaceSnapshot } from "./workspace.js";
 
 /** Second adapter at the workspace's host seam: files live in a Map, writes bump the mtime. */
 class InMemoryHost implements WorkspaceHost {
@@ -592,3 +592,58 @@ describe("Text der Quelltextansicht", () => {
   });
 });
 
+
+describe("JSONL (nur ansehen)", () => {
+  const LOG = '{"c":"NETWORK","msg":"a"}\r\n\r\nkaputt\r\n{"c":"ACCESS","msg":"b"}';
+
+  it("erkennt .jsonl und .ndjson in jeder Schreibweise, auch mit mehreren Punkten", () => {
+    for (const path of ["/a/log.jsonl", "/a/log.NDJSON", "C:\\logs\\mongod.log.JsonL", "x.ndjson"]) {
+      expect(formatOfExtension(path), path).toBe("jsonl");
+    }
+    expect(formatOfExtension("/a/b.json")).toBe("json");
+    expect(formatOfExtension("/a/b.xml")).toBe("xml");
+    expect(formatOfExtension("/a/log.txt")).toBeNull();
+    expect(formatOfExtension("/a/log.jsonl.bak")).toBeNull();
+  });
+
+  it("öffnet eine .jsonl-Datei als JSONL-Dokument (ohne Baseline-Änderung, nie dirty)", async () => {
+    const { workspace } = await openCatalog({ "/l.jsonl": LOG });
+    expect(active(workspace).doc.format).toBe("jsonl");
+    expect(active(workspace).doc.document.format).toBe("jsonl");
+    expect(active(workspace).doc.document.root.children).toHaveLength(3);
+    expect(active(workspace).doc.isDirty).toBe(false);
+  });
+
+  it("Speichern und Speichern unter schreiben nichts", async () => {
+    const { host, workspace } = await openCatalog({ "/l.jsonl": LOG });
+    await workspace.saveFile("/l.jsonl");
+    await workspace.saveFileAs("/l.jsonl", "/kopie.jsonl");
+    expect(host.writes).toEqual([]);
+    expect(host.files.has("/kopie.jsonl")).toBe(false);
+    expect(workspace.getSnapshot().tabs.map((t) => t.key)).toEqual(["/l.jsonl"]);
+  });
+
+  it("konvertiert nie (Speichern unter mit anderem Format)", async () => {
+    const { host, workspace } = await openCatalog({ "/l.jsonl": LOG });
+    await workspace.convertSaveAs("/l.jsonl", "/l.json", "json", null, []);
+    expect(host.writes).toEqual([]);
+    expect(active(workspace).doc.format).toBe("jsonl");
+  });
+
+  it("Quelltext ist der Dateitext unverändert (CRLF, Leerzeile, defekte Zeile)", async () => {
+    const { workspace } = await openCatalog({ "/l.jsonl": LOG });
+    expect(sourceTextOf(active(workspace).doc, null)).toBe(LOG);
+  });
+
+  it("lädt eine gewachsene Datei neu, bleibt JSONL und bleibt sauber", async () => {
+    const { host, workspace } = await openCatalog({ "/l.jsonl": LOG });
+    const first = active(workspace).doc.document.root.children[0]!;
+    host.files.set("/l.jsonl", LOG + '\r\n{"c":"CONTROL","msg":"c"}\r\n');
+    const view = await workspace.reloadFile("/l.jsonl", pathSegmentsOf(active(workspace).doc.document.root, first), []);
+    const doc = active(workspace).doc;
+    expect(doc.format).toBe("jsonl");
+    expect(doc.document.root.children).toHaveLength(4);
+    expect(doc.isDirty).toBe(false);
+    expect(view!.selectedId).toBe(doc.document.root.children[0]!.id);
+  });
+});

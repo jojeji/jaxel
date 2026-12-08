@@ -2,6 +2,7 @@ import type { DocFormat, XmlFraming } from "../model/document.js";
 import type { DocNode } from "../model/node.js";
 import { parseXml } from "./xml-import.js";
 import { parseJson } from "./json-import.js";
+import { parseJsonl } from "./jsonl-import.js";
 import { serializeXml } from "./xml-export.js";
 import { serializeJson } from "./json-export.js";
 
@@ -21,6 +22,7 @@ export function parseDocument(format: DocFormat, text: string): ParsedDocument {
     const { root, xmlDeclaration, prolog, epilog } = parseXml(text);
     return { root, xmlDeclaration, prolog, epilog };
   }
+  if (format === "jsonl") return { root: parseJsonl(text).root };
   return { root: parseJson(text).root };
 }
 

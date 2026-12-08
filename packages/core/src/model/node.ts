@@ -58,6 +58,12 @@ export interface DocNode {
    * so an object nested under a key of the same name (`{"a":{"a":1}}`) stays an object.
    */
   jsonArray?: boolean;
+  /**
+   * JSONL only: this node stands for a line that is not valid JSON. `value` then holds the line's
+   * raw text; `line` is its 1-based line number in the file, `message` the parser's error text
+   * (with the position inside the line). Set by jsonl-import, never by an edit.
+   */
+  invalidLine?: { line: number; message: string };
 }
 
 let nextId = 1;
@@ -79,6 +85,7 @@ export function createNode(partial: Omit<Partial<DocNode>, "id"> & { name: strin
     byteRange: partial.byteRange,
     synthetic: partial.synthetic,
     jsonArray: partial.jsonArray,
+    invalidLine: partial.invalidLine,
   };
 }
 
@@ -135,5 +142,6 @@ export function cloneSubtree(node: DocNode): DocNode {
     children: node.children.map((child) => cloneSubtree(child)),
     synthetic: node.synthetic,
     jsonArray: node.jsonArray,
+    invalidLine: node.invalidLine,
   };
 }

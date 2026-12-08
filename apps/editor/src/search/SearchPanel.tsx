@@ -62,6 +62,8 @@ interface SearchPanelProps {
   selectedNodeId: string | null;
   /** Invalidates live results after a command mutates the active document. */
   documentRevision: number;
+  /** A view-only document (JSONL): searching and filtering stay, "Alles ersetzen" is hidden. */
+  readOnly?: boolean;
   /** "bottom" = full-width bar under the tree (resizable height); "right" = embedded as a
    * sidebar tab next to the attributes editor (fills the tab's height, no own resize handle). */
   dockSide: SearchDockSide;
@@ -107,6 +109,7 @@ export function SearchPanel({
   hasSelection,
   selectedNodeId,
   documentRevision,
+  readOnly = false,
   dockSide,
   onToggleDock,
 }: SearchPanelProps): React.ReactElement {
@@ -387,13 +390,17 @@ export function SearchPanel({
         <span className="search-panel__count">
           {matches.length > 0 ? `${currentIndex + 1}/${matches.length}` : t("search.noMatches")}
         </span>
-        <input
-          className="search-panel__replacement"
-          placeholder={t("search.replacement")}
-          value={replacement}
-          onChange={(event) => setReplacement(event.target.value)}
-        />
-        <button onClick={handleReplaceAll}>{t("search.replaceAll")}</button>
+        {!readOnly && (
+          <>
+            <input
+              className="search-panel__replacement"
+              placeholder={t("search.replacement")}
+              value={replacement}
+              onChange={(event) => setReplacement(event.target.value)}
+            />
+            <button onClick={handleReplaceAll}>{t("search.replaceAll")}</button>
+          </>
+        )}
         <IconButton
           icon={dockSide === "bottom" ? ArrowLineRight : ArrowLineDown}
           label={dockSide === "bottom" ? t("search.dockRight") : t("search.dockBottom")}

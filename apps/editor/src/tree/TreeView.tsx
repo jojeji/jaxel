@@ -82,6 +82,8 @@ interface TreeViewProps {
    * @jaxel/core computeChanges, CONTEXT.md "Änderungsmarker"/"Tombstone". `null` renders the
    * plain tree with no markers at all (the common case). */
   changes?: ChangeSet | null;
+  /** A view-only document (JSONL): no inline editing, no drag&drop. */
+  readOnly?: boolean;
 }
 
 /**
@@ -104,6 +106,7 @@ export function TreeView({
   onDecodeBase64,
   revealNodeId,
   changes = null,
+  readOnly = false,
 }: TreeViewProps): React.ReactElement {
   const displayRows = useMemo(() => withTombstones(rows, changes), [rows, changes]);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -294,6 +297,7 @@ export function TreeView({
               onCancelEdit={onCancelEdit}
               onContextMenu={(x, y) => onRowContextMenu(row, x, y)}
               onDecodeBase64={() => onDecodeBase64(row)}
+              readOnly={readOnly}
               onDragStart={(event) => {
                 event.dataTransfer.setData("text/plain", row.node.name);
                 event.dataTransfer.effectAllowed = "move";
@@ -335,6 +339,7 @@ interface TreeRowViewProps {
   onCancelEdit: () => void;
   onContextMenu: (x: number, y: number) => void;
   onDecodeBase64: () => void;
+  readOnly: boolean;
   onDragStart: (event: React.DragEvent) => void;
   onDragOver: (event: React.DragEvent) => void;
   onDrop: (event: React.DragEvent) => void;
@@ -358,6 +363,7 @@ function TreeRowView({
   onCancelEdit,
   onContextMenu,
   onDecodeBase64,
+  readOnly,
   onDragStart,
   onDragOver,
   onDrop,
@@ -370,6 +376,11 @@ function TreeRowView({
   // Rows sitting INSIDE a commented-out subtree — they carry the same muted styling and the
   // left rail that shows how far the stilllegung reaches (CONTEXT.md, "Auskommentierter Teilbaum").
   const insideComment = isInsideComment(row);
+  // Nothing in this row may be edited or dragged: inside a commented-out subtree (the file holds
+  // the comment's raw text) or in a view-only document (JSONL).
+  const locked = insideComment || readOnly;
+  // A JSONL line that is not valid JSON: shown as an error row, the parser's message as tooltip.
+  const invalidLine = node.invalidLine;
   // A commented-out subtree shows its markup, not a child count: the count would describe the
   // parsed view, which is not what the file contains.
   const preview = isCommentRow
@@ -415,11 +426,12 @@ function TreeRowView({
       ref={rowRef}
       className={`tree-row${selected ? " tree-row--selected" : ""}${
         isCommentRow ? " tree-row--comment" : ""
-      }${insideComment ? " tree-row--in-comment" : ""}${dropClass}`}
+      }${insideComment ? " tree-row--in-comment" : ""}${invalidLine ? " tree-row--invalid" : ""}${dropClass}`}
+      title={invalidLine?.message}
       style={{ top, paddingLeft: depth * 16, "--indent": `${depth * 16}px` } as React.CSSProperties}
       onClick={handleRowClick}
       onDoubleClick={(event) => {
-        if (event.target !== event.currentTarget || hasChildren || isCommentRow || insideComment || node.value) return;
+        if (event.target !== event.currentTarget || hasChildren || isCommentRow || locked || node.value) return;
         onSelect("none");
         onStartEditValue();
       }}
@@ -429,7 +441,7 @@ function TreeRowView({
         // multi-selection or collapses onto this row (see onRowContextMenu).
         onContextMenu(event.clientX, event.clientY);
       }}
-      draggable={row.ancestors.length > 0 && editingField === null && !insideComment}
+      draggable={row.ancestors.length > 0 && editingField === null && !locked}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -468,6 +480,7 @@ function TreeRowView({
           className="tree-row__comment-marker"
           onDoubleClick={(event) => {
             event.stopPropagation();
+            if (locked) return;
             onSelect("none");
             onStartEditValue();
           }}
@@ -480,13 +493,13 @@ function TreeRowView({
           onDoubleClick={(event) => {
             // Inside a commented-out subtree nothing is editable: the file holds the comment's
             // raw text, so an edit here would be silently dropped on save.
-            if (insideComment) return;
+            if (locked) return;
             event.stopPropagation();
             onSelect("none"); // editing acts on this one node — collapse any multi-selection
             onStartEditName();
           }}
         >
-          {node.name}
+          {invalidLine ? t("jsonl.invalidLine").replace("{line}", String(invalidLine.line)) : node.name}
         </span>
       )}
 
@@ -510,7 +523,7 @@ function TreeRowView({
             title={preview}
             onDoubleClick={(event) => {
               if (hasChildren && !isCommentRow) return; // only leaf values are directly editable
-              if (insideComment) return; // read-only, see the name handler above
+              if (locked) return; // read-only, see the name handler above
               event.stopPropagation();
               onSelect("none"); // editing acts on this one node — collapse any multi-selection
               onStartEditValue();

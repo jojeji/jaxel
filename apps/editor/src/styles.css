@@ -1114,6 +1114,45 @@ kbd {
   background: transparent;
 }
 
+/* JSONL: Hinweisleiste über der Ansicht (schreibgeschützt, fehlerhafte Zeilen) und Fehlerzeilen. */
+.jsonl-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 4px 12px;
+  font-size: 12px;
+  color: var(--text-1);
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--border);
+}
+
+.jsonl-banner__invalid {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.jsonl-banner__jump {
+  padding: 1px 8px;
+  font-size: 12px;
+}
+
+.tree-row--invalid {
+  background: var(--danger-dim);
+  box-shadow: inset 2px 0 0 var(--danger);
+}
+
+.tree-row--invalid .tree-row__name,
+.tree-row--invalid .tree-row__preview {
+  color: var(--danger);
+}
+
+.tree-row--invalid.tree-row--selected,
+.tree-row--invalid.tree-row--selected:hover {
+  background: var(--accent-dim);
+  box-shadow: inset 2px 0 0 var(--danger);
+}
+
 .tree-changes-hint {
   padding: 4px 12px;
   font-size: 11px;

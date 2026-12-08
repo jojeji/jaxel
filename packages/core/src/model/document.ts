@@ -1,6 +1,14 @@
 import type { DocNode } from "./node.js";
 
-export type DocFormat = "xml" | "json";
+/** `jsonl`: JSON Lines / NDJSON (one JSON value per line) — view-only, see docs/entscheidungen.md
+ * "Grilling: JSONL (MongoDB-Logs) nur ansehen". */
+export type DocFormat = "xml" | "json" | "jsonl";
+
+/** True for a format that is only viewed, never edited or saved (JSONL). The one place every
+ * "may this document change?" rule asks. */
+export function isReadOnlyFormat(format: DocFormat): boolean {
+  return format === "jsonl";
+}
 
 /**
  * The verbatim text around an XML document's root element. None of it is representable as tree

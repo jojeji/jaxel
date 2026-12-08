@@ -2157,3 +2157,31 @@ main-Branch, Versionskonsistenz und dass der Tag fehlt, und legt den Tag nach Te
 siehe `entscheidungen.md`. Annahmen: Branch-Schutz/Rulesets blockieren Tag-Pushes des
 `GITHUB_TOKEN` nicht. Offen/nicht geprüft: Workflow lief noch nie real (nur YAML-Syntaxcheck,
 `actionlint` nicht verfügbar); `graphify`-Skill nicht vorhanden, übersprungen.
+
+## Nachtrag 2026-12-08 — JSONL (MongoDB-Logs) nur ansehen
+
+Was: Neues `DocFormat` `"jsonl"` (Endungen `.jsonl`/`.ndjson`, Öffnen-Dialog und Tauri-
+`fileAssociations`). `packages/core/src/format/jsonl-import.ts` bildet die Zeilen wie ein
+JSON-Top-Level-Array ab (Parser pro Zeile über das neue `parseJsonRecord` aus `json-import.ts`),
+defekte Zeilen werden zu `$root`-Knoten mit Rohtext und `DocNode.invalidLine`. Schreibschutz über
+`isReadOnlyFormat` (Core: alle Baumaktionen `read-only`, kein Alles-Ersetzen; App: Speichern/
+Speichern unter/Undo/Redo gesperrt, Inline-Edit, Drag&Drop und Ersetzen-Feld weg; Workspace
+schreibt nie). Neue Leiste `ui/JsonlBanner.tsx` („Schreibgeschützt (JSONL)“, „N fehlerhafte
+Zeile(n)“, „Zur ersten springen“). Quelltextansicht zeigt den Dateitext, der Sprung trifft die
+Dateizeile. i18n DE+EN, Doku (Handbuch, Entscheidungen, CHANGELOG).
+Warum: Marcel will MongoDB-Logs ansehen und durchsuchen (`entscheidungen.md` 2026-12-08).
+Vereinfachungen: Fehlertext als Tooltip der Zeile (nicht im Attribute-Panel); „Zur ersten springen“
+fehlt in Fokus-Tabs und ändert einen aktiven Suchfilter nicht (die Zeile kann dann ausgeblendet
+sein); die Position im Parserfehler zählt ab Zeilenanfang; Dateien werden komplett geladen, keine
+Streaming-Behandlung (Dateien sind „typischerweise nicht riesig“). Whitespace-Zeilen werden per
+`String.trim()` erkannt (auch Unicode-Leerraum wie NBSP zählt dann als leer).
+Annahmen: Der Name des Fehlerknotens ist `$root` (nicht z. B. `$invalid`), damit `$root[n]` dem
+n-ten Datensatz entspricht; Fehlerzeilen zählen dabei mit. Der Leerzeilen-Index im Quelltext-Sprung
+zählt Leerzeilen mit (echte Dateizeile). „Speichern unter“ mit `.jsonl` aus XML/JSON wird mit einer
+Meldung abgelehnt statt still gespeichert. Der VS-Code-Host (Erweiterung selbst liegt nicht in
+diesem Repo) braucht für `.jsonl` nur eine eigene Dateizuordnung dort; im Webview ist die Logik
+dieselbe (`workspace.ts`), `pickOpenFile` im VS-Code-Modus hat keinen Endungsfilter.
+Offen/nicht geprüft: kein echter Tauri-Lauf (Dateidialog-Filter, `fileAssociations`, „Öffnen mit“
+nicht real getestet); `cargo check` unverändert nicht möglich (Rust nicht angefasst). Toleranz für
+normales JSON bleibt separat offen. `graphify`-Skill nicht vorhanden, übersprungen.
+
