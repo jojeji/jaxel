@@ -11,6 +11,8 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-08
+
 ### Hinzugefügt
 
 - JSONL-/NDJSON-Dateien (`.jsonl`, `.ndjson`, z. B. MongoDB-Logs) lassen sich nur ansehen: ein
