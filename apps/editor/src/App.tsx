@@ -7,6 +7,7 @@ import {
   findAll,
   findAncestorChain,
   findNodeById,
+  indentOf,
   getPathSegments,
   isReadOnlyFormat,
   parseFragments,
@@ -54,7 +55,7 @@ import {
   tabKey,
   type OpenDocumentState,
 } from "./state/workspace.js";
-import { EDITOR_FONT_SIZE_DEFAULT, useSettings, zoomEditorFontSize } from "./state/settings-store.js";
+import { EDITOR_FONT_SIZE_DEFAULT, indentString, useSettings, zoomEditorFontSize } from "./state/settings-store.js";
 import {
   getLastDir,
   rememberLastDir,
@@ -138,6 +139,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
   const embedded = host.mode === "vscode";
   const { t } = useI18n();
   const { settings, setSettings } = useSettings();
+  /** The indentation setting as text; a document's own detected indentation takes precedence (`indentOf`). */
+  const defaultIndent = indentString(settings.indent);
   const {
     docs,
     tabs,
@@ -158,7 +161,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     acknowledgeExternalChange,
     acknowledgeSaved,
     reloadFile,
-  } = useJaxelDocuments(host);
+  } = useJaxelDocuments(host, defaultIndent);
   const dirtyPaths = useMemo(
     () => new Set(docs.filter((d) => d.isDirty).map((d) => d.filePath)),
     [docs],
@@ -173,6 +176,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
   const [sourceState, setSourceState] = useState<{
     tabId: string;
     revision: number;
+    /** The indentation setting the text was generated with — a change of it regenerates the text. */
+    defaultIndent: string;
     text: string;
     /** Line to jump to: set when the view opens, null when it only follows an edit. */
     jumpLine: number | null;
@@ -318,11 +323,11 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
 
   useEffect(() => {
     const stopContent = host.onRequestCurrentContent((requestId) => {
-      if (hostDoc) host.respondCurrentContent(requestId, serializeForSave(hostDoc), hostDoc.document.revision);
+      if (hostDoc) host.respondCurrentContent(requestId, serializeForSave(hostDoc, defaultIndent), hostDoc.document.revision);
     });
     const stopSession = host.onRequestSession((requestId) => host.respondSession(requestId, null));
     return () => { stopContent(); stopSession(); };
-  }, [host, hostDoc]);
+  }, [host, hostDoc, defaultIndent]);
 
   // Globale Absturzspuren (AP15 Story 2, 3): window.onerror/unhandledrejection landen im Log.
   useEffect(() => installGlobalErrorLogging(), []);
@@ -584,7 +589,13 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
   // shows the "generating" notice instead of a frozen window first.
   useEffect(() => {
     if (!sourceView || !activeDoc || !activeTab || !root) return;
-    if (sourceState?.tabId === activeTab.id && sourceState.revision === activeDoc.document.revision) return;
+    if (
+      sourceState?.tabId === activeTab.id &&
+      sourceState.revision === activeDoc.document.revision &&
+      sourceState.defaultIndent === defaultIndent
+    ) {
+      return;
+    }
     const opening = sourceState?.tabId !== activeTab.id;
     const doc = activeDoc;
     const tabId = activeTab.id;
@@ -592,7 +603,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     const visibleRoot = root;
     const chain = selectedRow ? [...selectedRow.ancestors, selectedRow.node] : [visibleRoot];
     const timer = window.setTimeout(() => {
-      const text = sourceTextOf(doc, focusNode);
+      const text = sourceTextOf(doc, focusNode, defaultIndent);
       const jumpLine = opening
         ? sourceLineOf({
             format: doc.format,
@@ -602,7 +613,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
             rangesFrom: !focusNode && doc.format === "xml" && text === doc.sourceText ? doc.document.root : undefined,
           })
         : null;
-      setSourceState({ tabId, revision: doc.document.revision, text, jumpLine });
+      setSourceState({ tabId, revision: doc.document.revision, defaultIndent, text, jumpLine });
     }, 0);
     return () => window.clearTimeout(timer);
   });
@@ -646,7 +657,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
    * answer greys out menu entries and stops the keyboard shortcut. */
   function actionBlocker(kind: TreeActionKind): TreeActionBlocker | "no-document" | null {
     if (!activeDoc) return "no-document";
-    return treeActionBlocker(selectedRows, kind, { format: activeDoc.format, indent: activeDoc.document.indent });
+    return treeActionBlocker(selectedRows, kind, { format: activeDoc.format, indent: indentOf(activeDoc.document, defaultIndent) });
   }
   const actionBlocked = (kind: TreeActionKind): boolean => actionBlocker(kind) !== null;
 
@@ -1089,7 +1100,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
    */
   function runTreeAction(rows: TreeRow[], action: TreeAction): TreeActionBlocker | "no-document" | null {
     if (!activeDoc) return "no-document";
-    const result = planTreeAction(rows, action, { format: activeDoc.format, indent: activeDoc.document.indent });
+    const result = planTreeAction(rows, action, { format: activeDoc.format, indent: indentOf(activeDoc.document, defaultIndent) });
     if (!result.ok) return result.blocker;
     const { command, select, expand, edit } = result.plan;
     activeDoc.commandBus.execute(command);
@@ -1177,7 +1188,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     const text = serializeFragments(
       activeDoc.format,
       topmostRows(selectedRows).map((row) => row.node),
-      activeDoc.document.indent,
+      indentOf(activeDoc.document, defaultIndent),
     ).trimEnd();
     void navigator.clipboard.writeText(text).then(
       () => setStatus(t("clipboard.nodeCopied")),

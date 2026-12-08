@@ -1636,6 +1636,11 @@ kbd {
   accent-color: var(--accent);
 }
 
+.settings-dialog__hint {
+  color: var(--text-2);
+  font-size: 11px;
+}
+
 .settings-dialog__disabled-option {
   color: var(--text-2);
 }

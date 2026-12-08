@@ -1797,6 +1797,32 @@ describe("Einstellungen", () => {
     expect(screen.queryByText("Einstellungen", { selector: "h2" })).not.toBeInTheDocument();
   });
 
+  it("stellt die Einrückung ein (Standard 2, 1–8 Leerzeichen oder Tabulator), persistiert sie und erklärt den Vorrang", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    const select = screen.getByRole("combobox", { name: "Einrückung" }) as HTMLSelectElement;
+    expect(select.value).toBe("2");
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
+      "1 Leerzeichen", "2 Leerzeichen", "3 Leerzeichen", "4 Leerzeichen", "5 Leerzeichen",
+      "6 Leerzeichen", "7 Leerzeichen", "8 Leerzeichen", "Tabulator",
+    ]);
+    expect(screen.getByText(/erkannte Einrückung hat Vorrang/i)).toBeInTheDocument();
+
+    await user.selectOptions(select, "4");
+    expect(JSON.parse(localStorage.getItem("jaxel.settings")!)).toMatchObject({ indent: 4 });
+    await user.selectOptions(select, "tab");
+    expect(JSON.parse(localStorage.getItem("jaxel.settings")!)).toMatchObject({ indent: "tab" });
+  });
+
+  it("verwirft eine ungültige gespeicherte Einrückung zugunsten des Standards", async () => {
+    localStorage.setItem("jaxel.settings", JSON.stringify({ indent: 99 }));
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    expect((screen.getByRole("combobox", { name: "Einrückung" }) as HTMLSelectElement).value).toBe("2");
+  });
+
   it.each([
     ["Nordlicht", "nordlicht"],
     ["Tanne", "tanne"],

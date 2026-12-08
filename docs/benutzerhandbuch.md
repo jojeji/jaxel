@@ -375,7 +375,12 @@ EIN Akzentton, kontrastgeprüft), **Sprache** (Deutsch/Englisch), Such-Filter-Ve
 (Änderungsmarker im Baum, siehe oben, Standard aus), **externe Änderungen** (automatisches
 Neuladen ein-/ausschalten), **Schriftgröße im Editor** (10–20 px), die **Anzahl zuletzt geöffneter
 Dateien** (0–50, Standard 8; 0 leert und verbirgt die Liste) und ob das **Attribute-Panel**
-angezeigt wird. Unter „Programmstart“ startet **„Fenster maximiert starten“** (Standard aus) das
+angezeigt wird. Unter „Speichern“ stellt **Einrückung** (1–8 Leerzeichen oder Tabulator, Standard
+2 Leerzeichen) ein, wie neue und geänderte Knoten beim Speichern eingerückt werden — außerdem
+für neue Dokumente und die XML↔JSON-Konvertierung. **Hat eine Datei erkennbar eine eigene
+Einrückung (z. B. 4 Leerzeichen oder Tabs), hat diese Vorrang**; die Einstellung gilt nur für
+Dateien ohne erkennbare Einrückung (z. B. einzeilig/minifiziert). Unveränderte Teile einer Datei
+werden nie umformatiert. Unter „Programmstart“ startet **„Fenster maximiert starten“** (Standard aus) das
 Fenster maximiert, die Taskleiste bleibt sichtbar. Das Fenster erscheint dabei kurz in
 Normalgröße, bis die Oberfläche geladen ist. Lange Werte und Attribute umbrechen im Baum bis zu vier Zeilen; der vollständige
 Text ist per Tooltip erreichbar; beim Bearbeiten öffnet sich für Werte ebenfalls ein vierzeiliges

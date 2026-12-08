@@ -1177,3 +1177,21 @@ durchsuchen. Vom PO entschieden:
 6. **Offen:** Toleranz für normales JSON (z. B. Datei, die versehentlich `.json` heißt, aber
    JSONL ist) ist ausdrücklich nicht Teil dieser Entscheidung und wird separat entschieden.
 
+
+## 2026-12-08 — Grilling: Einrückung einstellbar, aus Datei erkannt
+
+Ergänzt #1 (dort „konfigurierbare Einrückungsregel“, bisher nicht umgesetzt).
+
+1. **Einstellung „Einrückung“:** 1–8 Leerzeichen oder Tabulator, Standard 2 Leerzeichen (= bisheriges
+   Verhalten). Sie gilt für neu geschriebene Knoten in Dateien ohne erkennbare Einrückung, für neue
+   Dokumente, für die XML↔JSON-Konvertierung sowie für Kopieren und Auskommentieren.
+2. **Erkennung aus der Datei hat Vorrang:** Beim Öffnen/Neuladen wird die Einrückung der Datei
+   ermittelt (Mehrheitsentscheid, einfaches Verfahren in `detectIndent`); erkannt → gilt sie,
+   unabhängig von der Einstellung; nicht erkennbar (einzeilig, minifiziert, nichts eingerückt) →
+   die Einstellung. Das Dokument merkt sich nur das Erkannte oder `null`; die Einstellung wird erst
+   beim Serialisieren aufgelöst. Eine Änderung der Einstellung wirkt daher sofort auf offene
+   Dokumente ohne erkannte Einrückung, nicht auf solche mit erkannter.
+3. **Keine Komplett-Umformatierung:** Die Einstellung formatiert nie ganze Dateien um; unveränderte
+   XML-Knoten behalten ihre Original-Bytes. Ein „Formatieren“-/Re-Indent-Feature gibt es nicht und
+   wird hier nicht eingeführt. JSONL ist schreibgeschützt und nicht betroffen; die visuelle
+   Einrückung im Baum (px) ist unabhängig.

@@ -2185,3 +2185,38 @@ Offen/nicht geprüft: kein echter Tauri-Lauf (Dateidialog-Filter, `fileAssociati
 nicht real getestet); `cargo check` unverändert nicht möglich (Rust nicht angefasst). Toleranz für
 normales JSON bleibt separat offen. `graphify`-Skill nicht vorhanden, übersprungen.
 
+
+## Nachtrag 2026-12-08 — Einrückung einstellbar, aus Datei erkannt
+
+Was: Neue Einstellung „Einrückung“ (Abschnitt „Speichern“ im Einstellungsdialog): 1–8
+Leerzeichen oder Tabulator, Standard 2 (`settings-store.ts`: `indent`, `normalizeIndent`,
+`indentString`; ungültige gespeicherte Werte fallen auf 2 zurück), mit Hinweistext zum Vorrang
+(DE+EN). Neue reine Core-Funktion `detectIndent(text)` (`packages/core/src/format/detect-indent.ts`):
+Mehrheitsentscheid Tab vs. Leerzeichen über alle eingerückten Zeilen; Breite = häufigste
+Einrückungs-Zunahme (1–8) zwischen aufeinanderfolgenden nicht leeren Zeilen, bei Gleichstand die
+kleinere; nur die ersten 1 Mio. Zeichen werden betrachtet; einzeilig/minifiziert/ohne eingerückte
+Zeile → `null`. `JaxelDocument.indent` ist ersetzt durch `detectedIndent: string | null` (nur das
+Erkannte wird gemerkt, kein Spiegel der Einstellung); `indentOf(doc, fallback)` löst beim
+Serialisieren auf. `Workspace.loadDocument` erkennt beim Öffnen, Neuladen, „Neu aus
+Zwischenablage“ und nach Konvertierung (aus dem geschriebenen Text); `Workspace.setDefaultIndent`
+bekommt die Einstellung (über `useJaxelDocuments`), `serializeForSave`/`sourceTextOf` bekommen sie
+als Parameter. Konvertierung XML↔JSON schreibt mit der Einstellung. Auch Kopieren (Fragmente) und
+„Auskommentieren“ nutzen die aufgelöste Einrückung. Die Quelltextansicht regeneriert sich bei
+Änderung der Einstellung. Tests: Core `tests/indent.test.ts` (Erkennung, Serialisierung 4/Tab in XML
+und JSON), Workspace-Tests (erkannt gewinnt, Einstellung ohne Erkennung inkl. späterer Änderung,
+neues Dokument, Konvertierung, Neuladen), Einstellungsdialog in `App.test.tsx`.
+Warum: Entscheidung #1 versprach eine „konfigurierbare Einrückungsregel“; geänderte Knoten wurden
+immer mit 2 Leerzeichen geschrieben, auch in Dateien mit 4er-Einrückung oder Tabs.
+Vereinfachungen: Erkennung ist bewusst statistisch (Zeilen in mehrzeiligen Werten, Kommentaren und
+CDATA werden nicht ausgeschlossen, nur überstimmt); Breiten über 8 werden nicht erkannt (→ `null`
+bzw. Einstellung). Gemischte Dateien: Mehrheit gewinnt für alle neu geschriebenen Knoten.
+Annahmen: Nach „Speichern unter“ mit Formatwechsel wird die Einrückung aus dem geschriebenen Text
+neu erkannt (entspricht dann der damaligen Einstellung und ist ab da „erkannt“). JSON wird beim
+Speichern weiterhin komplett neu geschrieben (kein Minimal-Invasiv-Speichern wie bei XML): eine
+minifizierte JSON-Datei wird daher beim Speichern mit der Einstellung eingerückt; mit erkannter
+Einrückung bleibt das Layout gleich. Bei XML bekommen unveränderte Geschwisterknoten innerhalb
+neu geschriebener Eltern weiterhin ihre Zeileneinrückung aus der geltenden Einrückung (bestehendes
+Verhalten); ihr Inhalt bleibt byte-genau.
+Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`); die 7 Screenshot-Tests in
+`theme-screenshots.visual.test.tsx` schlagen in dieser Umgebung auch ohne diese Änderung fehl
+(Pixeldifferenzen). `graphify`-Skill nicht vorhanden, übersprungen.

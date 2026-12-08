@@ -13,7 +13,8 @@ export {
 } from "./model/node.js";
 
 export type { DocFormat, JaxelDocument, XmlFraming } from "./model/document.js";
-export { createDocument, isReadOnlyFormat } from "./model/document.js";
+export { DEFAULT_INDENT, createDocument, indentOf, isReadOnlyFormat } from "./model/document.js";
+export { detectIndent } from "./format/detect-indent.js";
 
 export type { Command } from "./commands/command.js";
 export { CommandBus } from "./commands/command-bus.js";
