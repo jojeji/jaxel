@@ -90,7 +90,7 @@ function createTauriHost(): JaxelHost {
       const result = await open({
         multiple: false,
         defaultPath: defaultPath ?? undefined,
-        filters: [{ name: "XML/JSON/EXT", extensions: ["xml", "json", "ext"] }],
+        filters: [{ name: "XML/JSON/JSONL/EXT", extensions: ["xml", "json", "jsonl", "ndjson", "ext"] }],
       });
       return typeof result === "string" ? result : null;
     },

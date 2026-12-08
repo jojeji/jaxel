@@ -11,6 +11,17 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-08
+
+### Hinzugefügt
+
+- JSONL-/NDJSON-Dateien (`.jsonl`, `.ndjson`, z. B. MongoDB-Logs) lassen sich nur ansehen: ein
+  Datensatz je Zeile im Baum, mit Suche, Filter, Fokus, Quelltext und Kopieren. Defekte Zeilen
+  erscheinen als Fehlerzeile mit Hinweis „Zur ersten springen“; die Datei ist schreibgeschützt.
+- Einstellung „Einrückung“ (1–8 Leerzeichen oder Tabulator, Standard 2) für neue und geänderte
+  Knoten, neue Dokumente und die XML↔JSON-Konvertierung. Die in einer Datei erkannte Einrückung
+  hat Vorrang; unveränderte Teile werden nie umformatiert.
+
 ## [0.11.0] - 2026-11-05
 
 ### Hinzugefügt

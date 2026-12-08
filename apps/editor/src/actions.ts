@@ -51,6 +51,9 @@ export interface ActionContext {
   /** A modal dialog is on screen: nothing behind it may run (docs/entscheidungen.md 2026-07-21 —
    * e.g. Strg+S behind the reload question would overwrite the external version unasked). */
   modalOpen: boolean;
+  /** The active document is view-only (JSONL): no saving, no undo/redo — the tree actions are
+   * blocked separately by core (`treeActionBlocked`). */
+  readOnly: boolean;
   /** Whether @jaxel/core's tree-actions blocks this Baumaktion on the current selection. */
   treeActionBlocked: (kind: TreeActionKind) => boolean;
   /** The active tab shows its Quelltextansicht: no rows, so nothing that works on the tree. */
@@ -71,6 +74,7 @@ export interface ActionSpec {
 }
 
 const always = (): boolean => true;
+const editable = (context: ActionContext): boolean => context.hasDocument && !context.readOnly;
 const withDocument = (context: ActionContext): boolean => context.hasDocument;
 /** Path copies describe one node; with several selected there is no single path. */
 const oneSelected = (context: ActionContext): boolean => context.selectionCount === 1;
@@ -85,14 +89,14 @@ export const ACTIONS: Record<AppActionId, ActionSpec> = {
     enabled: (c) => !c.embedded,
   },
   openFile: { labelKey: "welcome.openFile", shortcut: (k) => `${k.ctrl}+O`, enabled: (c) => !c.embedded },
-  save: { labelKey: "welcome.save", shortcut: (k) => `${k.ctrl}+S`, enabled: withDocument },
+  save: { labelKey: "welcome.save", shortcut: (k) => `${k.ctrl}+S`, enabled: editable },
   saveAs: {
     labelKey: "menuBar.saveAs",
     shortcut: (k) => `${k.ctrl}+Shift+S`,
-    enabled: (c) => c.hasDocument && !c.embedded,
+    enabled: (c) => editable(c) && !c.embedded,
   },
-  undo: { labelKey: "menuBar.undo", shortcut: (k) => `${k.ctrl}+Z`, enabled: (c) => c.canUndo },
-  redo: { labelKey: "menuBar.redo", shortcut: (k) => `${k.ctrl}+Y`, enabled: (c) => c.canRedo },
+  undo: { labelKey: "menuBar.undo", shortcut: (k) => `${k.ctrl}+Z`, enabled: (c) => !c.readOnly && c.canUndo },
+  redo: { labelKey: "menuBar.redo", shortcut: (k) => `${k.ctrl}+Y`, enabled: (c) => !c.readOnly && c.canRedo },
   addChild: {
     labelKey: "toolbar.addChild",
     shortcut: (k) => `${k.ctrl}+Shift++`,

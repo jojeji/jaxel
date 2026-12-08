@@ -3,9 +3,12 @@ import {
   CommandBus,
   captureChangeBaseline,
   convertDocument,
+  DEFAULT_INDENT,
   createDocument,
+  detectIndent,
   findAncestorChain,
   findNodeById,
+  indentOf,
   parseDocument,
   parseXml,
   pathSegmentsOf,
@@ -19,6 +22,7 @@ import {
   type JaxelDocument,
   type PathSegment,
   type XmlFraming,
+  isReadOnlyFormat,
 } from "@jaxel/core";
 
 export interface OpenDocumentState {
@@ -106,7 +110,13 @@ const NEW_DOCUMENT_SKELETON: Record<DocFormat, string> = {
   // and saving now reproduces that span verbatim instead of always appending one.
   xml: '<?xml version="1.0" encoding="UTF-8"?>\n<root></root>\n',
   json: "{}",
+  // JSONL is view-only (docs/entscheidungen.md "JSONL … nur ansehen"): "Neu" never offers it, so
+  // this entry only completes the record — an empty file is a valid, empty JSONL document.
+  jsonl: "",
 };
+
+/** What a conversion can produce — JSONL is never a target (view-only). */
+export type ConvertTargetFormat = Exclude<DocFormat, "jsonl">;
 
 export function tabKey(filePath: string, focusNodeId: string | null): string {
   // "#" is safe here: node ids are always our own generated "n<number>" tokens (see
@@ -129,7 +139,7 @@ function nextUntitledNumber(docs: OpenDocumentState[]): number {
  */
 function conversionEncoding(
   source: Pick<OpenDocumentState, "encoding" | "bom">,
-  targetFormat: DocFormat,
+  targetFormat: ConvertTargetFormat,
 ): { encoding: string; bom: boolean; declaredAs: string } {
   if (targetFormat === "json") {
     return { encoding: "UTF-8", bom: source.encoding === "UTF-8" && source.bom, declaredAs: "UTF-8" };
@@ -139,9 +149,11 @@ function conversionEncoding(
 }
 
 /** The format a path's extension asks for, or null for anything else (".txt", no extension).
- * Also what "Speichern unter" reads to decide whether the user is asking for a conversion. */
+ * Also what "Speichern unter" reads to decide whether the user is asking for a conversion.
+ * `.jsonl`/`.ndjson` (any case) open as JSONL; there is deliberately no content sniffing for it. */
 export function formatOfExtension(path: string): DocFormat | null {
   const lower = path.toLowerCase();
+  if (lower.endsWith(".jsonl") || lower.endsWith(".ndjson")) return "jsonl";
   if (lower.endsWith(".json")) return "json";
   if (lower.endsWith(".xml")) return "xml";
   return null;
@@ -169,23 +181,34 @@ function detectFormat(path: string, content: string): DocFormat {
 
 /** The text the source view (Quelltextansicht, CONTEXT.md) shows: what saving would write now,
  * or — in a focus tab — the same for the focused subtree alone. */
-export function sourceTextOf(target: OpenDocumentState, focusNode: DocNode | null): string {
-  if (!focusNode) return serializeForSave(target);
+export function sourceTextOf(
+  target: OpenDocumentState,
+  focusNode: DocNode | null,
+  defaultIndent: string = DEFAULT_INDENT,
+): string {
+  if (!focusNode) return serializeForSave(target, defaultIndent);
+  const indent = indentOf(target.document, defaultIndent);
   return target.format === "xml"
-    ? serializeXmlMinimal(target.sourceText, { root: focusNode, indent: target.document.indent, epilog: "" })
-    : serializeJson({ root: focusNode, indent: target.document.indent });
+    ? serializeXmlMinimal(target.sourceText, { root: focusNode, indent, epilog: "" })
+    : serializeJson({ root: focusNode, indent });
 }
 
-export function serializeForSave(target: OpenDocumentState): string {
+/** `defaultIndent` is the user's setting: it applies only where the file had no indentation of
+ * its own to detect (`document.detectedIndent`), and only to nodes that are re-serialized —
+ * unchanged XML nodes keep their original bytes. */
+export function serializeForSave(target: OpenDocumentState, defaultIndent: string = DEFAULT_INDENT): string {
+  // View-only: the file text IS the document, there is nothing to serialize (and no save).
+  if (target.format === "jsonl") return target.sourceText;
+  const indent = indentOf(target.document, defaultIndent);
   return target.format === "xml"
     ? serializeXmlMinimal(target.sourceText, {
         root: target.document.root,
-        indent: target.document.indent,
+        indent,
         xmlDeclaration: target.document.xmlDeclaration,
         prolog: target.document.prolog,
         epilog: target.document.epilog,
       })
-    : serializeJson({ root: target.document.root, indent: target.document.indent });
+    : serializeJson({ root: target.document.root, indent });
 }
 
 
@@ -206,7 +229,15 @@ export class Workspace {
   private readonly unsubscribers = new Map<CommandBus, () => void>();
   private nextTabId = 1;
 
+  /** The user's indentation setting (what `indentOf` falls back to). Pushed in by the UI layer
+   * on every settings change; read at serialization time, never copied into a document. */
+  private defaultIndent = DEFAULT_INDENT;
+
   constructor(private readonly host: WorkspaceHost) {}
+
+  setDefaultIndent = (indent: string): void => {
+    this.defaultIndent = indent;
+  };
 
   getSnapshot = (): WorkspaceSnapshot => this.snapshot;
 
@@ -255,8 +286,8 @@ export class Workspace {
   saveFile = async (path?: string): Promise<void> => {
     const targetPath = path ?? Workspace.active(this.snapshot).tab?.filePath;
     const target = this.findDoc(targetPath);
-    if (!target) return;
-    const text = serializeForSave(target);
+    if (!target || isReadOnlyFormat(target.format)) return; // view-only: never written back
+    const text = serializeForSave(target, this.defaultIndent);
     const revision = target.document.revision;
     const stat = await this.host.writeTextFile(target.filePath, text, target.encoding, target.bom);
     this.breadcrumb(`Datei gespeichert: ${target.filePath}`);
@@ -267,8 +298,8 @@ export class Workspace {
    * any foci) pointing at it follows. */
   saveFileAs = async (currentPath: string, newPath: string): Promise<void> => {
     const target = this.findDoc(currentPath);
-    if (!target) return;
-    const text = serializeForSave(target);
+    if (!target || isReadOnlyFormat(target.format)) return; // view-only: never written back
+    const text = serializeForSave(target, this.defaultIndent);
     const revision = target.document.revision;
     const stat = await this.host.writeTextFile(newPath, text, target.encoding, target.bom);
     this.breadcrumb(`Datei gespeichert: ${newPath}`);
@@ -305,18 +336,19 @@ export class Workspace {
   convertSaveAs = async (
     currentPath: string,
     newPath: string,
-    targetFormat: DocFormat,
+    targetFormat: ConvertTargetFormat,
     selectionSegments: PathSegment[] | null,
     expandedSegmentsList: PathSegment[][],
   ): Promise<ResolvedView> => {
     const target = this.findDoc(currentPath);
-    if (!target) return { selectedId: null, expandedIds: [] };
+    if (!target || isReadOnlyFormat(target.format)) return { selectedId: null, expandedIds: [] };
 
     const { encoding, bom, declaredAs } = conversionEncoding(target, targetFormat);
     const text = convertDocument({
       to: targetFormat,
       root: target.document.root,
-      indent: target.document.indent,
+      // The setting, not the source's indentation: a converted file starts from the user's choice.
+      indent: this.defaultIndent,
       encoding: declaredAs,
     });
     const stat = await this.host.writeTextFile(newPath, text, encoding, bom);
@@ -614,7 +646,8 @@ export class Workspace {
     stat: Pick<HostFileContent, "mtimeMs" | "size">,
     hasBaseline = true,
   ): Omit<OpenDocumentState, "filePath" | "format" | "isUntitled"> {
-    const document = createDocument({ ...parsed, format, encoding });
+    const detectedIndent = isReadOnlyFormat(format) ? null : detectIndent(sourceText);
+    const document = createDocument({ ...parsed, format, encoding, detectedIndent });
     const commandBus = new CommandBus(document, { hasBaseline });
     this.unsubscribers.set(
       commandBus,

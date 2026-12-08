@@ -7,6 +7,26 @@ export type Theme = "light" | "dark" | "nordlicht" | "tanne" | "terrakotta" | "k
  * so the UI can show it as a clearly-labeled "coming later" option instead of hiding it. */
 export type WindowMode = "tabs" | "windows";
 
+/** Einrückung neuer/geänderter Knoten beim Speichern: 1–8 Leerzeichen oder Tabulator
+ * (docs/entscheidungen.md "Einrückung einstellbar, aus Datei erkannt"). */
+export type IndentSetting = number | "tab";
+export const INDENT_MIN = 1;
+export const INDENT_MAX = 8;
+export const INDENT_DEFAULT: IndentSetting = 2;
+
+/** Anything out of range or of the wrong type (hand-edited storage) falls back to the default. */
+export function normalizeIndent(value: unknown): IndentSetting {
+  if (value === "tab") return "tab";
+  return typeof value === "number" && Number.isInteger(value) && value >= INDENT_MIN && value <= INDENT_MAX
+    ? value
+    : INDENT_DEFAULT;
+}
+
+/** The indentation unit text the setting stands for. */
+export function indentString(setting: IndentSetting): string {
+  return setting === "tab" ? "\t" : " ".repeat(setting);
+}
+
 export interface Settings {
   theme: Theme;
   windowMode: WindowMode;
@@ -34,6 +54,10 @@ export interface Settings {
   editorFontSize: number;
   showAttributesPanel: boolean;
   recentFilesLimit: number;
+  /** Einrückung für neue/geänderte Knoten, neue Dokumente, Konvertierung und Dateien ohne
+   * erkennbare Einrückung. Eine in der Datei erkannte Einrückung hat Vorrang; die Einstellung
+   * formatiert nie ganze Dateien um. */
+  indent: IndentSetting;
 }
 
 export const EDITOR_FONT_SIZE_MIN = 10;
@@ -59,6 +83,7 @@ const DEFAULTS: Settings = {
   editorFontSize: EDITOR_FONT_SIZE_DEFAULT,
   showAttributesPanel: true,
   recentFilesLimit: RECENT_FILES_LIMIT_DEFAULT,
+  indent: INDENT_DEFAULT,
 };
 
 function load(): Settings {
@@ -66,7 +91,11 @@ function load(): Settings {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
     const loaded = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) };
-    return { ...loaded, recentFilesLimit: normalizeRecentFilesLimit(loaded.recentFilesLimit) };
+    return {
+      ...loaded,
+      recentFilesLimit: normalizeRecentFilesLimit(loaded.recentFilesLimit),
+      indent: normalizeIndent(loaded.indent),
+    };
   } catch {
     return DEFAULTS;
   }

@@ -339,6 +339,16 @@ export function jsonSourceOffsets(source: string): { root: DocNode; offsets: Map
   return { root, offsets };
 }
 
+/**
+ * One JSONL record: `line` parsed as one JSON value and mapped like an element of a top-level
+ * array (rule 3/4/5), named `name`. `record` is told where each node starts INSIDE `line`.
+ * Throws when `line` is not valid JSON; the message names the position within the line.
+ */
+export function parseJsonRecord(name: string, line: string, record: Record = noRecord): DocNode {
+  const val = parseJsonSource(line);
+  return arrayElementToNode(name, val, record);
+}
+
 function buildRoot(rootVal: JVal, record: Record): DocNode {
   if (rootVal.kind === "object") {
     if (rootVal.entries.length === 1) {

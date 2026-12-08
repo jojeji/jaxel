@@ -14,7 +14,7 @@
  */
 
 import { createCommentNode, createNode, type DocNode } from "../model/node.js";
-import type { DocFormat } from "../model/document.js";
+import { isReadOnlyFormat, type DocFormat } from "../model/document.js";
 import type { Command } from "./command.js";
 import { createCompositeCommand } from "./composite.js";
 import { createInsertNodeCommand } from "./insert-node.js";
@@ -64,7 +64,8 @@ export type TreeActionKind = TreeAction["kind"];
 export type TreeActionBlocker =
   /** Nothing selected, or several rows for an action that needs exactly one. */
   | "no-selection"
-  /** The action would change a commented-out subtree (or put a child under a comment). */
+  /** The action would change a commented-out subtree (or put a child under a comment), or the
+   * document is view-only (JSONL). */
   | "read-only"
   /** Only the tab's visible root is selected, which has no sibling slot. */
   | "root"
@@ -161,6 +162,8 @@ export function treeActionBlocker(
   kind: TreeActionKind,
   context: TreeActionContext,
 ): TreeActionBlocker | null {
+  // A view-only document (JSONL) allows no change at all — one rule up front instead of one per kind.
+  if (isReadOnlyFormat(context.format)) return "read-only";
   const sole = rows.length === 1 ? rows[0]! : null;
   switch (kind) {
     case "add-child":

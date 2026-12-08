@@ -1139,3 +1139,59 @@ Versions-Input); nur auf `refs/heads/main`; existiert der Tag schon, bricht der 
 gesetzt und mit dem `GITHUB_TOKEN` gepusht. Dieser Push löst bewusst keinen zweiten Workflow-Lauf
 aus, daher baut und veröffentlicht derselbe Lauf. Tag-Push `v*` und „Start ohne Haken“ (nur
 Artefakte) bleiben unverändert.
+
+## 2026-12-08 — Grilling: JSONL (MongoDB-Logs) nur ansehen
+
+Wunsch von Marcel: MongoDB-Logs (seit 4.4 strukturiertes JSON, ein Objekt je Zeile) ansehen und
+durchsuchen. Vom PO entschieden:
+
+1. **Erkennung nur per Endung:** `.jsonl` und `.ndjson` (Groß-/Kleinschreibung egal) öffnen als
+   JSONL; Öffnen-Dialog und Tauri-`fileAssociations` kennen sie. Keine Inhalts-Heuristik — Dateien
+   ohne diese Endung verhalten sich wie bisher. Neues `DocFormat` `"jsonl"`.
+2. **Abbildung wie ein JSON-Array auf oberster Ebene** (Konvention #4, `jsonArray`): synthetischer
+   `$root` mit einem gleichnamigen Kind je Datensatz; Pfade `$root[3].attr.x`, Baum, Suche, Filter,
+   Fokus und Kopieraktionen bleiben unverändert. Jede Zeile läuft durch den vorhandenen
+   handgeschriebenen JSON-Parser (kein `JSON.parse`). Leere und Whitespace-Zeilen zählen nicht als
+   Datensatz (der Index in `$root[n]` zählt nur Datensätze, Fehlerknoten eingeschlossen), LF/CRLF,
+   BOM und fehlendes End-Newline sind egal. Eine Zeile mit Array oder Primitiv ist ebenfalls ein
+   gültiger Datensatz. Quelltext-Sprung zeigt auf die Dateizeile des Datensatzes (Leerzeilen
+   mitgezählt).
+3. **Strikt schreibgeschützt:** Neue Regel `isReadOnlyFormat` im Core; `treeActionBlocker` liefert
+   für JSONL jede Baumaktion als `read-only` (derselbe Mechanismus wie beim auskommentierten
+   Teilbaum), Alles-Ersetzen erzeugt keinen Command, Speichern/Speichern unter/Undo/Redo sind
+   App-Aktionen mit `readOnly`-Regel, der Workspace schreibt nie. Erhalten: Kopieren, Suche
+   (ohne Ersetzen), Filter, Fokus-Tab, Quelltextansicht, Base64-Vorschau (schreibt ohnehin nichts
+   zurück). Sichtbarer Hinweis „Schreibgeschützt (JSONL)“ in einer Leiste über der Ansicht.
+   Ein JSONL-Dokument wird nie dirty, daher gilt für ein wachsendes Log das bestehende
+   Neu-laden-Verhalten (mit „Automatisch neu laden“ still).
+4. **Defekte Zeilen** lassen die Datei nicht scheitern: An ihrer Position steht ein Knoten
+   `$root` (derselbe Name wie die Datensätze, damit die Indizes in Pfaden den Datensätzen
+   entsprechen) mit dem Rohtext der Zeile als Wert und `DocNode.invalidLine` (Dateizeile,
+   Parser-Meldung mit Position innerhalb der Zeile). Die Anzeige „Zeile 17: ungültiges JSON“ kommt
+   aus i18n, die Meldung als Tooltip; Fehlerfarben aus `--danger`/`--danger-dim`. Die Leiste zeigt
+   „N fehlerhafte Zeile(n)“ mit „Zur ersten springen“ (in einem Fokus-Tab ohne Sprung, da die
+   Zeile außerhalb liegen kann).
+5. **Kein Neu-Anlegen, keine Konvertierung:** „Neu“ und XML/JSON-Konvertierung bieten JSONL nicht an;
+   „Speichern unter“ eines XML/JSON-Dokuments mit der Endung `.jsonl`/`.ndjson` wird abgelehnt
+   (sonst entstünde eine Datei, die Jaxel als JSONL liest).
+6. **Offen:** Toleranz für normales JSON (z. B. Datei, die versehentlich `.json` heißt, aber
+   JSONL ist) ist ausdrücklich nicht Teil dieser Entscheidung und wird separat entschieden.
+
+
+## 2026-12-08 — Grilling: Einrückung einstellbar, aus Datei erkannt
+
+Ergänzt #1 (dort „konfigurierbare Einrückungsregel“, bisher nicht umgesetzt).
+
+1. **Einstellung „Einrückung“:** 1–8 Leerzeichen oder Tabulator, Standard 2 Leerzeichen (= bisheriges
+   Verhalten). Sie gilt für neu geschriebene Knoten in Dateien ohne erkennbare Einrückung, für neue
+   Dokumente, für die XML↔JSON-Konvertierung sowie für Kopieren und Auskommentieren.
+2. **Erkennung aus der Datei hat Vorrang:** Beim Öffnen/Neuladen wird die Einrückung der Datei
+   ermittelt (Mehrheitsentscheid, einfaches Verfahren in `detectIndent`); erkannt → gilt sie,
+   unabhängig von der Einstellung; nicht erkennbar (einzeilig, minifiziert, nichts eingerückt) →
+   die Einstellung. Das Dokument merkt sich nur das Erkannte oder `null`; die Einstellung wird erst
+   beim Serialisieren aufgelöst. Eine Änderung der Einstellung wirkt daher sofort auf offene
+   Dokumente ohne erkannte Einrückung, nicht auf solche mit erkannter.
+3. **Keine Komplett-Umformatierung:** Die Einstellung formatiert nie ganze Dateien um; unveränderte
+   XML-Knoten behalten ihre Original-Bytes. Ein „Formatieren“-/Re-Indent-Feature gibt es nicht und
+   wird hier nicht eingeführt. JSONL ist schreibgeschützt und nicht betroffen; die visuelle
+   Einrückung im Baum (px) ist unabhängig.

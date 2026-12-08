@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Jaxel",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "identifier": "de.profiforms.jaxel",
   "build": {
     "beforeDevCommand": "vite",
@@ -39,6 +39,12 @@
         "mimeType": "application/json",
         "name": "JSON",
         "description": "JSON-Dokument"
+      },
+      {
+        "ext": ["jsonl", "ndjson"],
+        "mimeType": "application/x-ndjson",
+        "name": "JSONL",
+        "description": "JSON-Lines-Dokument"
       }
     ],
     "linux": {

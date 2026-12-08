@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  createInsertNodeCommand,
+  createNode,
   createSetValueCommand,
   pathSegmentsOf,
   type DocNode,
   type PathSegment,
 } from "@jaxel/core";
 import type { HostFileContent, HostFileStat } from "../host.js";
-import { NotXmlOrJsonError, sourceTextOf, Workspace, type WorkspaceHost, type WorkspaceSnapshot } from "./workspace.js";
+import { formatOfExtension, NotXmlOrJsonError, sourceTextOf, Workspace, type WorkspaceHost, type WorkspaceSnapshot } from "./workspace.js";
 
 /** Second adapter at the workspace's host seam: files live in a Map, writes bump the mtime. */
 class InMemoryHost implements WorkspaceHost {
@@ -592,3 +594,143 @@ describe("Text der Quelltextansicht", () => {
   });
 });
 
+
+describe("JSONL (nur ansehen)", () => {
+  const LOG = '{"c":"NETWORK","msg":"a"}\r\n\r\nkaputt\r\n{"c":"ACCESS","msg":"b"}';
+
+  it("erkennt .jsonl und .ndjson in jeder Schreibweise, auch mit mehreren Punkten", () => {
+    for (const path of ["/a/log.jsonl", "/a/log.NDJSON", "C:\\logs\\mongod.log.JsonL", "x.ndjson"]) {
+      expect(formatOfExtension(path), path).toBe("jsonl");
+    }
+    expect(formatOfExtension("/a/b.json")).toBe("json");
+    expect(formatOfExtension("/a/b.xml")).toBe("xml");
+    expect(formatOfExtension("/a/log.txt")).toBeNull();
+    expect(formatOfExtension("/a/log.jsonl.bak")).toBeNull();
+  });
+
+  it("öffnet eine .jsonl-Datei als JSONL-Dokument (ohne Baseline-Änderung, nie dirty)", async () => {
+    const { workspace } = await openCatalog({ "/l.jsonl": LOG });
+    expect(active(workspace).doc.format).toBe("jsonl");
+    expect(active(workspace).doc.document.format).toBe("jsonl");
+    expect(active(workspace).doc.document.root.children).toHaveLength(3);
+    expect(active(workspace).doc.isDirty).toBe(false);
+  });
+
+  it("Speichern und Speichern unter schreiben nichts", async () => {
+    const { host, workspace } = await openCatalog({ "/l.jsonl": LOG });
+    await workspace.saveFile("/l.jsonl");
+    await workspace.saveFileAs("/l.jsonl", "/kopie.jsonl");
+    expect(host.writes).toEqual([]);
+    expect(host.files.has("/kopie.jsonl")).toBe(false);
+    expect(workspace.getSnapshot().tabs.map((t) => t.key)).toEqual(["/l.jsonl"]);
+  });
+
+  it("konvertiert nie (Speichern unter mit anderem Format)", async () => {
+    const { host, workspace } = await openCatalog({ "/l.jsonl": LOG });
+    await workspace.convertSaveAs("/l.jsonl", "/l.json", "json", null, []);
+    expect(host.writes).toEqual([]);
+    expect(active(workspace).doc.format).toBe("jsonl");
+  });
+
+  it("Quelltext ist der Dateitext unverändert (CRLF, Leerzeile, defekte Zeile)", async () => {
+    const { workspace } = await openCatalog({ "/l.jsonl": LOG });
+    expect(sourceTextOf(active(workspace).doc, null)).toBe(LOG);
+  });
+
+  it("lädt eine gewachsene Datei neu, bleibt JSONL und bleibt sauber", async () => {
+    const { host, workspace } = await openCatalog({ "/l.jsonl": LOG });
+    const first = active(workspace).doc.document.root.children[0]!;
+    host.files.set("/l.jsonl", LOG + '\r\n{"c":"CONTROL","msg":"c"}\r\n');
+    const view = await workspace.reloadFile("/l.jsonl", pathSegmentsOf(active(workspace).doc.document.root, first), []);
+    const doc = active(workspace).doc;
+    expect(doc.format).toBe("jsonl");
+    expect(doc.document.root.children).toHaveLength(4);
+    expect(doc.isDirty).toBe(false);
+    expect(view!.selectedId).toBe(doc.document.root.children[0]!.id);
+  });
+});
+
+describe("Einrückung (erkannt aus der Datei, sonst Einstellung)", () => {
+  const FOUR = `<?xml version="1.0" encoding="UTF-8"?>
+<catalog>
+    <person id="P-1">
+        <name>Anna</name>
+        <age>3</age>
+    </person>
+    <person id="P-2">
+        <name>Ben</name>
+    </person>
+</catalog>
+`;
+  const FLAT = "<catalog>\n<person>\n<name>Anna</name>\n</person>\n</catalog>\n";
+
+  it("nutzt die erkannte Einrückung der Datei vor der Einstellung", async () => {
+    const { workspace } = await openCatalog({ "/f.xml": FOUR });
+    workspace.setDefaultIndent("\t");
+    expect(active(workspace).doc.document.detectedIndent).toBe("    ");
+    setName(workspace, 0, "Anne");
+    await workspace.saveFile();
+    expect(active(workspace).doc.sourceText).toBe(FOUR.replace("Anna", "Anne"));
+  });
+
+  it("nutzt ohne erkennbare Einrückung die Einstellung, auch wenn sie sich später ändert", async () => {
+    const { workspace } = await openCatalog({ "/f.xml": FLAT });
+    expect(active(workspace).doc.document.detectedIndent).toBeNull();
+    workspace.setDefaultIndent("   ");
+    setName(workspace, 0, "Anne");
+    expect(sourceTextOf(active(workspace).doc, null, "   ")).toBe(
+      "<catalog>\n   <person>\n      <name>Anne</name>\n   </person>\n</catalog>\n",
+    );
+    workspace.setDefaultIndent("\t");
+    await workspace.saveFile();
+    expect(active(workspace).doc.sourceText).toBe("<catalog>\n\t<person>\n\t\t<name>Anne</name>\n\t</person>\n</catalog>\n");
+  });
+
+  it("formatiert unveränderte Teile nie um", async () => {
+    const { workspace } = await openCatalog({ "/f.xml": FLAT });
+    workspace.setDefaultIndent("        ");
+    await workspace.saveFile();
+    expect(active(workspace).doc.sourceText).toBe(FLAT);
+  });
+
+  it("neues Dokument nutzt die Einstellung (XML und JSON)", async () => {
+    const { workspace } = await openCatalog({ "/f.xml": FLAT });
+    workspace.setDefaultIndent("   ");
+    workspace.newDocument("json");
+    const doc = active(workspace).doc;
+    expect(doc.document.detectedIndent).toBeNull();
+    const root = doc.document.root;
+    const parent = createNode({ name: "a" });
+    doc.commandBus.execute(createInsertNodeCommand(root, 0, parent, []));
+    doc.commandBus.execute(createInsertNodeCommand(parent, 0, createNode({ name: "b", value: "1", jsonType: "number" }), [root]));
+    expect(sourceTextOf(doc, null, "   ")).toBe('{\n   "a": {\n      "b": 1\n   }\n}');
+  });
+
+  it("Konvertierung schreibt mit der Einstellung, nicht mit der Einrückung der Quelle", async () => {
+    const { host, workspace } = await openCatalog({ "/f.xml": FOUR });
+    workspace.setDefaultIndent("   ");
+    await workspace.convertSaveAs("/f.xml", "/f.json", "json", null, []);
+    const text = host.files.get("/f.json")!;
+    expect(text.split("\n")[1]).toMatch(/^ {3}\S/);
+    expect(active(workspace).doc.document.detectedIndent).toBe("   ");
+  });
+
+  it("erkennt beim Neuladen nach einer externen Änderung neu", async () => {
+    const { host, workspace } = await openCatalog({ "/f.xml": FOUR });
+    expect(active(workspace).doc.document.detectedIndent).toBe("    ");
+    host.files.set("/f.xml", FOUR.replace(/ {4}/g, "\t"));
+    await workspace.reloadFile("/f.xml", null, []);
+    expect(active(workspace).doc.document.detectedIndent).toBe("\t");
+    host.files.set("/f.xml", "<catalog><person/></catalog>");
+    await workspace.reloadFile("/f.xml", null, []);
+    expect(active(workspace).doc.document.detectedIndent).toBeNull();
+  });
+
+  it("JSON: erkannte Einrückung bleibt beim Speichern erhalten", async () => {
+    const src = '{\n    "a": {\n        "b": "x"\n    }\n}';
+    const { workspace } = await openCatalog({ "/f.json": src });
+    workspace.setDefaultIndent("\t");
+    await workspace.saveFile();
+    expect(active(workspace).doc.sourceText).toBe(src);
+  });
+});

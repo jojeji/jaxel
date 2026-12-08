@@ -1,6 +1,7 @@
 import React from "react";
 import { useI18n, type Locale } from "../i18n/index.js";
 import type { Settings, Theme, WindowMode } from "../state/settings-store.js";
+import { INDENT_MAX, INDENT_MIN, normalizeIndent } from "../state/settings-store.js";
 import { RECENT_FILES_LIMIT_MAX } from "../state/local-prefs.js";
 
 interface SettingsDialogProps {
@@ -8,6 +9,8 @@ interface SettingsDialogProps {
   onChange: (patch: Partial<Settings>) => void;
   onClose: () => void;
 }
+
+const INDENT_WIDTHS = Array.from({ length: INDENT_MAX - INDENT_MIN + 1 }, (_, i) => INDENT_MIN + i);
 
 const THEMES: Theme[] = ["light", "dark", "nordlicht", "tanne", "terrakotta", "kobalt", "kontrast"];
 
@@ -76,6 +79,28 @@ export function SettingsDialog({ settings, onChange, onClose }: SettingsDialogPr
             />
             {t("settings.autoReload")}
           </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>{t("settings.saving")}</legend>
+          <label>
+            <span>{t("settings.indent")}</span>
+            <select
+              aria-label={t("settings.indent")}
+              value={String(settings.indent)}
+              onChange={(event) =>
+                onChange({ indent: normalizeIndent(event.target.value === "tab" ? "tab" : Number(event.target.value)) })
+              }
+            >
+              {INDENT_WIDTHS.map((width) => (
+                <option key={width} value={String(width)}>
+                  {width} {t(width === 1 ? "settings.indent.space" : "settings.indent.spaces")}
+                </option>
+              ))}
+              <option value="tab">{t("settings.indent.tab")}</option>
+            </select>
+          </label>
+          <small className="settings-dialog__hint">{t("settings.indentHint")}</small>
         </fieldset>
 
         <fieldset>

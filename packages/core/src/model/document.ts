@@ -1,6 +1,14 @@
 import type { DocNode } from "./node.js";
 
-export type DocFormat = "xml" | "json";
+/** `jsonl`: JSON Lines / NDJSON (one JSON value per line) — view-only, see docs/entscheidungen.md
+ * "Grilling: JSONL (MongoDB-Logs) nur ansehen". */
+export type DocFormat = "xml" | "json" | "jsonl";
+
+/** True for a format that is only viewed, never edited or saved (JSONL). The one place every
+ * "may this document change?" rule asks. */
+export function isReadOnlyFormat(format: DocFormat): boolean {
+  return format === "jsonl";
+}
 
 /**
  * The verbatim text around an XML document's root element. None of it is representable as tree
@@ -27,10 +35,22 @@ export interface JaxelDocument extends XmlFraming {
   root: DocNode;
   /** e.g. "UTF-8", "ISO-8859-1". Preserved on save unless the user explicitly changes it. */
   encoding: string;
-  /** Indentation used when serializing new or edited nodes, e.g. "  " or "\t". */
-  indent: string;
+  /** Indentation detected in the source file ("\t" or n spaces), or null when it had none to
+   * detect (minified, brand new, converted from nothing). Deliberately NOT resolved here: when
+   * null, the user's setting applies at serialization time (`indentOf`), so the setting stays
+   * the single source and a change of it reaches open documents. */
+  detectedIndent: string | null;
   /** Bumped by the CommandBus on every executed/undone/redone command; drives React re-render. */
   revision: number;
+}
+
+/** Indentation when no setting is given — and the setting's own default (2 spaces). */
+export const DEFAULT_INDENT = "  ";
+
+/** The indentation to serialize `doc` with: what its file used, else `fallback` (the user's
+ * setting). */
+export function indentOf(doc: Pick<JaxelDocument, "detectedIndent">, fallback: string = DEFAULT_INDENT): string {
+  return doc.detectedIndent ?? fallback;
 }
 
 export function createDocument(
@@ -38,14 +58,14 @@ export function createDocument(
     format: DocFormat;
     root: DocNode;
     encoding?: string;
-    indent?: string;
+    detectedIndent?: string | null;
   } & XmlFraming,
 ): JaxelDocument {
   return {
     format: partial.format,
     root: partial.root,
     encoding: partial.encoding ?? "UTF-8",
-    indent: partial.indent ?? "  ",
+    detectedIndent: partial.detectedIndent ?? null,
     xmlDeclaration: partial.xmlDeclaration,
     prolog: partial.prolog,
     epilog: partial.epilog,

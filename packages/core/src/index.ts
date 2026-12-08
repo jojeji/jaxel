@@ -13,7 +13,8 @@ export {
 } from "./model/node.js";
 
 export type { DocFormat, JaxelDocument, XmlFraming } from "./model/document.js";
-export { createDocument } from "./model/document.js";
+export { DEFAULT_INDENT, createDocument, indentOf, isReadOnlyFormat } from "./model/document.js";
+export { detectIndent } from "./format/detect-indent.js";
 
 export type { Command } from "./commands/command.js";
 export { CommandBus } from "./commands/command-bus.js";
@@ -73,6 +74,7 @@ export { decodeBase64, looksLikeBase64 } from "./format/base64.js";
 export type { SourceLineQuery } from "./format/source-line.js";
 export { sourceLineOf } from "./format/source-line.js";
 export { parseJson } from "./format/json-import.js";
+export { parseJsonl } from "./format/jsonl-import.js";
 export type { JsonExportDoc } from "./format/json-export.js";
 export { serializeJson } from "./format/json-export.js";
 export type { PathSegment, TruncatePathOptions } from "./format/path.js";

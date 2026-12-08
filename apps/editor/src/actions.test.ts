@@ -15,6 +15,7 @@ function context(overrides: Partial<ActionContext> = {}): ActionContext {
     canUndo: true,
     canRedo: true,
     modalOpen: false,
+    readOnly: false,
     treeActionBlocked: () => false,
     sourceView: false,
     ...overrides,
@@ -95,5 +96,19 @@ describe("Quelltextansicht", () => {
     expect(isActionEnabled("save", source)).toBe(true);
     expect(isActionEnabled("undo", source)).toBe(true);
     expect(isActionEnabled("toggleSourceView", source)).toBe(true);
+  });
+});
+
+describe("Schreibgeschütztes Dokument (JSONL)", () => {
+  it("sperrt Speichern, Speichern unter, Rückgängig und Wiederholen", () => {
+    const viewOnly = context({ readOnly: true });
+    for (const id of ["save", "saveAs", "undo", "redo"] as const) expect(isActionEnabled(id, viewOnly), id).toBe(false);
+  });
+
+  it("lässt Kopieren, Suche, Quelltext und Aufklappen zu", () => {
+    const viewOnly = context({ readOnly: true });
+    for (const id of ["copyNode", "copyPath", "copyPathFull", "copyName", "search", "toggleSourceView", "expandAll"] as const) {
+      expect(isActionEnabled(id, viewOnly), id).toBe(true);
+    }
   });
 });

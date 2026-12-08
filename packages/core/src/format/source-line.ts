@@ -13,6 +13,7 @@ import type { DocFormat } from "../model/document.js";
 import type { DocNode } from "../model/node.js";
 import { parseXml } from "./xml-import.js";
 import { jsonSourceOffsets } from "./json-import.js";
+import { parseJsonlWithOffsets } from "./jsonl-import.js";
 
 export interface SourceLineQuery {
   format: DocFormat;
@@ -27,7 +28,8 @@ export interface SourceLineQuery {
 /** 0-based line of the node's first character in `text`. */
 export function sourceLineOf(query: SourceLineQuery): number {
   try {
-    return query.format === "xml" ? xmlLine(query) : jsonLine(query);
+    if (query.format === "xml") return xmlLine(query);
+    return query.format === "jsonl" ? jsonlLine(query) : jsonLine(query);
   } catch {
     return 0; // text that does not parse: nothing to find
   }
@@ -50,6 +52,17 @@ function xmlLine({ text, path, rangesFrom }: SourceLineQuery): number {
 
 function jsonLine({ text, path }: SourceLineQuery): number {
   const { root, offsets } = jsonSourceOffsets(text);
+  return lineOfNodeAt(text, root, offsets, path);
+}
+
+/** JSONL: `text` is the file text itself, so a node's line is the record's line (blank lines
+ * included in the count). */
+function jsonlLine({ text, path }: SourceLineQuery): number {
+  const { root, offsets } = parseJsonlWithOffsets(text);
+  return lineOfNodeAt(text, root, offsets, path);
+}
+
+function lineOfNodeAt(text: string, root: DocNode, offsets: Map<DocNode, number>, path: number[]): number {
   let node = root;
   for (const index of path) {
     const child = node.children[index];

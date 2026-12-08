@@ -7,7 +7,7 @@ import { Workspace, type OpenDocumentState, type TabState, type WorkspaceHost } 
  * workspace per mounted App, rendered through `useSyncExternalStore`. All behaviour lives in the
  * workspace; this hook only exposes its snapshot plus the derived active tab/document.
  */
-export function useJaxelDocuments(host: WorkspaceHost = getJaxelHost()): Pick<
+export function useJaxelDocuments(host: WorkspaceHost = getJaxelHost(), defaultIndent?: string): Pick<
   Workspace,
   | "openFile"
   | "saveFile"
@@ -33,6 +33,9 @@ export function useJaxelDocuments(host: WorkspaceHost = getJaxelHost()): Pick<
   revision: number;
 } {
   const [workspace] = useState(() => new Workspace(host));
+  // Idempotent assignment of a plain value (no subscription involved): the workspace reads it
+  // lazily when it serializes, so it is always the setting as of the current render.
+  if (defaultIndent !== undefined) workspace.setDefaultIndent(defaultIndent);
   const snapshot = useSyncExternalStore(workspace.subscribe, workspace.getSnapshot);
   const { tab: activeTab, doc: activeDoc } = Workspace.active(snapshot);
   return {
