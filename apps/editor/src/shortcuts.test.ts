@@ -118,4 +118,13 @@ describe("resolveShortcut", () => {
     expect(resolveShortcut(key({ key: "c", ctrlKey: true }), leafSelected)).toBe("copyNode");
     expect(resolveShortcut(key({ key: "C", ctrlKey: true, shiftKey: true }), leafSelected)).toBe("copyPathFull");
   });
+
+  it("Ctrl+Alt+F formats the document, with or without selection; Ctrl+F alone does not", () => {
+    expect(resolveShortcut(key({ key: "f", code: "KeyF", ctrlKey: true, altKey: true }), noSelection)).toBe("formatDocument");
+    expect(resolveShortcut(key({ key: "f", code: "KeyF", ctrlKey: true, altKey: true }), leafSelected)).toBe("formatDocument");
+    expect(resolveShortcut(key({ key: "ƒ", code: "KeyF", metaKey: true, altKey: true }), noSelection)).toBe("formatDocument");
+    expect(resolveShortcut(key({ key: "f", code: "KeyF", ctrlKey: true }), noSelection)).toBeNull();
+    expect(resolveShortcut(key({ key: "F", code: "KeyF", ctrlKey: true, altKey: true, shiftKey: true }), noSelection)).toBeNull();
+    expect(resolveShortcut(key({ key: "f", code: "KeyF", altKey: true }), noSelection)).toBeNull();
+  });
 });

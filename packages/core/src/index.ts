@@ -24,6 +24,7 @@ export { createCompositeCommand } from "./commands/composite.js";
 // intentionally not part of the public API. syncByteRangesAfterSave is the one byteRange
 // helper callers (document-store.ts) still need directly, after a save completes.
 export { syncByteRangesAfterSave } from "./commands/byte-range.js";
+export { createFormatDocumentCommand } from "./commands/format-document.js";
 export { createRenameCommand } from "./commands/rename.js";
 export { createSetValueCommand, jsonTypeAfterEdit } from "./commands/set-value.js";
 export { createSetAttributeCommand } from "./commands/set-attribute.js";
@@ -76,7 +77,8 @@ export { sourceLineOf } from "./format/source-line.js";
 export { parseJson } from "./format/json-import.js";
 export { parseJsonl } from "./format/jsonl-import.js";
 export type { JsonExportDoc } from "./format/json-export.js";
-export { serializeJson } from "./format/json-export.js";
+export type { JsonFrame } from "./format/json-export.js";
+export { jsonFrameOf, serializeJson, serializeJsonMinimal } from "./format/json-export.js";
 export type { PathSegment, TruncatePathOptions } from "./format/path.js";
 export {
   computePaths,

@@ -11,6 +11,22 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+### Geändert
+
+- Standard: Dateien werden so gespeichert, wie sie geöffnet wurden. JSON wird nun wie XML
+  minimal-invasiv gespeichert — unveränderte Teile (eigenwilliges Layout, Inline-Arrays,
+  Zeilenenden, Schluss-Zeilenumbruch) bleiben byte-genau, minifiziertes JSON bleibt kompakt;
+  ohne Änderung gespeichert ist die Datei byte-identisch. Die Einstellung „Einrückung“ gilt nur
+  noch für neue Dokumente, Konvertierung, Dateien ohne erkennbare Einrückung (XML) und das
+  Formatieren.
+
+### Hinzugefügt
+
+- Einstellung „Beim Speichern formatieren (Pretty-Print)“ (Standard aus): Speichern schreibt die
+  ganze Datei mit der eingestellten Einrückung, auch ohne inhaltliche Änderung.
+- Befehl „Dokument formatieren“ (Bearbeiten-Menü, `Strg+Alt+F`): formatiert das Dokument einmalig,
+  rückgängig machbar; gespeichert wird danach die formatierte Fassung.
+
 ## [0.12.0] - 2026-12-08
 
 ### Hinzugefügt

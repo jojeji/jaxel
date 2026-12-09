@@ -101,6 +101,15 @@ export function SettingsDialog({ settings, onChange, onClose }: SettingsDialogPr
             </select>
           </label>
           <small className="settings-dialog__hint">{t("settings.indentHint")}</small>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings.prettyPrintOnSave}
+              onChange={(event) => onChange({ prettyPrintOnSave: event.target.checked })}
+            />
+            {t("settings.prettyPrint")}
+          </label>
+          <small className="settings-dialog__hint">{t("settings.prettyPrintHint")}</small>
         </fieldset>
 
         <fieldset>

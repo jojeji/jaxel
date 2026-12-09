@@ -2220,3 +2220,48 @@ Verhalten); ihr Inhalt bleibt byte-genau.
 Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`); die 7 Screenshot-Tests in
 `theme-screenshots.visual.test.tsx` schlagen in dieser Umgebung auch ohne diese Änderung fehl
 (Pixeldifferenzen). `graphify`-Skill nicht vorhanden, übersprungen.
+
+## 2026-12-09 — Format erhalten: JSON minimal-invasiv, Pretty-Print als Option, „Dokument formatieren“
+
+Was: (A) JSON wird wie XML minimal-invasiv gespeichert. `parseJson` setzt auf jedem Knoten die
+`byteRange` seines Wertes (UTF-8-Bytes über die nun gemeinsame `buildByteOffsetTable` in
+`format/byte-offsets.ts`); Eigenschafts-Arrays (`"a": [..]`) bekommen über `DocNode.jsonArraySource`
+ihre Gesamtspanne, damit sie unberührt verbatim bleiben. Neu `serializeJsonMinimal(source, {root,
+indent|null})` in `json-export.ts` (teilt Schreibcode mit `serializeJson`, das dafür auf eine
+`Style`-Struktur umgebaut wurde): Knoten mit Spanne werden kopiert, die anderen neu geschrieben —
+mit erkannter Einrückung, bei minifizierten Dateien kompakt (mit dem `:`/`,`-Leerzeichenstil der
+Datei), mit dem Zeilenende der Datei; Leerraum vor/nach dem Wert bleibt (`jsonFrameOf`). Wurzel mit
+Spanne ⇒ Quelle unverändert zurück. Offsets werden nach dem Speichern über das bestehende
+`syncByteRangesAfterSave` aufgefrischt (`Workspace.commitSaved` parst nun auch JSON neu; die
+Funktion zieht `jsonArraySource` mit); Invalidierung unverändert im CommandBus. (B) Einstellung
+`prettyPrintOnSave` (Standard aus, Einstellungsdialog „Speichern“, DE+EN): `serializeForSave`/
+`sourceTextOf` bekommen den Parameter, Speichern schreibt dann `serializeXml`/`serializeJson` (mit
+Rahmen) komplett; danach merkt sich das Dokument die geschriebene Einrückung. Befehl „Dokument
+formatieren“ (`createFormatDocumentCommand`, Bearbeiten-Menü, `Strg+Alt+F`, Aktion
+`formatDocument`): Command mit `byteRangeChain` = alle Knoten + `detectedIndent` := Einstellung,
+Undo stellt zurück; Strg+F-Handler in App.tsx ignoriert Strg+Alt+F nun. Tests: Core
+`tests/json-minimal-save.test.ts` (Spannen in Bytes, unverändert byte-identisch in 11 Layouts
+inkl. CRLF/Emoji/minifiziert/leere Array-Eigenschaft, Wertänderung/Einfügen/Löschen/Umbenennen/
+Verschieben, mehrere Speicherzyklen, Undo nach Speichern, Formatieren-Command inkl. Undo für JSON
+und XML), Workspace-Tests (Default byte-identisch inkl. BOM, minifiziert bleibt einzeilig,
+Pretty-Print an ohne Änderung, Befehl dirty/Undo), App-Tests (Einstellungsdialog, Strg+S,
+Menü/Kürzel, JSONL ausgegraut, Quelltextansicht), `shortcuts.test.ts`.
+Warum: Kundenfeedback Marcel (siehe entscheidungen.md „2026-12-09“).
+Bewusste Vereinfachungen/Grenzen: Der Leerzeichenstil neu geschriebener Container folgt der
+Einrückung (mehrzeilig) bzw. dem Dateistil (kompakt) — ein einzeiliges `[1, 2]`, dessen Element
+geändert wird, wird in einer eingerückten Datei mehrzeilig. Neu geschriebene Objekte schreiben ihre
+Schlüssel neu (Escape-Schreibweise und Leerraum um `:` unveränderter Geschwister gehen verloren;
+deren Werte bleiben verbatim). Konvention-#4-Verluste bleiben: leeres Array als Eigenschaft
+(`"b": []`) und ein Ein-Element-Array mit geändertem Element werden in neu geschriebenen Eltern
+nicht als Array zurückgeschrieben (unverändert bleiben sie verbatim erhalten); ein verschobener
+mehrzeiliger Knoten behält die Einrückung seiner alten Stelle. XML-Pretty-Print/Formatieren
+nutzt unverändert `serializeXml`: Text-Whitespace in gemischtem Inhalt / `xml:space="preserve"`
+wird nicht gesondert geschützt, und XML-Zeilenenden werden im neu geschriebenen Teil LF (CRLF nur bei
+JSON berücksichtigt). Annahme: „Speichern freigegeben“ war bereits erfüllt — Speichern ist nie an
+den Dirty-Zustand gebunden (Menü/Toolbar/Strg+S); nur im VS-Code-Modus entscheidet VS Code über
+das Speichern bei sauberem Dokument (dort bei Pretty-Print an ohne Änderung nicht geprüft). Annahme:
+nach „Format“ + Speichern + Undo schreibt das nächste Speichern die ganze Datei neu aus dem Modell
+(Spannen sind nach dem Speichern nicht wiederherstellbar, Save-Epoche).
+Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`), UI nur über die Vitest-Browsertests
+(Chromium); die 7 Screenshot-Tests (visual) sind vorbestehend rot. `graphify`-Skill nicht
+vorhanden, übersprungen.

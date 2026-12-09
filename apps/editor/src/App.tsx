@@ -7,6 +7,7 @@ import {
   findAll,
   findAncestorChain,
   findNodeById,
+  createFormatDocumentCommand,
   indentOf,
   getPathSegments,
   isReadOnlyFormat,
@@ -128,7 +129,7 @@ interface ToastEntry {
 }
 
 /** Shortcuts that act on the whole document and therefore also work in the source view. */
-const SOURCE_VIEW_SHORTCUTS: ReadonlySet<ShortcutAction> = new Set(["save", "saveAs", "undo", "redo"]);
+const SOURCE_VIEW_SHORTCUTS: ReadonlySet<ShortcutAction> = new Set(["save", "saveAs", "undo", "redo", "formatDocument"]);
 
 const STATUS_TOAST_DURATION_MS = 4_000;
 const ERROR_TOAST_DURATION_MS = 8_000;
@@ -161,7 +162,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     acknowledgeExternalChange,
     acknowledgeSaved,
     reloadFile,
-  } = useJaxelDocuments(host, defaultIndent);
+  } = useJaxelDocuments(host, defaultIndent, settings.prettyPrintOnSave);
   const dirtyPaths = useMemo(
     () => new Set(docs.filter((d) => d.isDirty).map((d) => d.filePath)),
     [docs],
@@ -178,6 +179,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     revision: number;
     /** The indentation setting the text was generated with — a change of it regenerates the text. */
     defaultIndent: string;
+    /** Whether "Beim Speichern formatieren" was on — turning it on or off regenerates the text. */
+    prettyPrint: boolean;
     text: string;
     /** Line to jump to: set when the view opens, null when it only follows an edit. */
     jumpLine: number | null;
@@ -323,11 +326,11 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
 
   useEffect(() => {
     const stopContent = host.onRequestCurrentContent((requestId) => {
-      if (hostDoc) host.respondCurrentContent(requestId, serializeForSave(hostDoc, defaultIndent), hostDoc.document.revision);
+      if (hostDoc) host.respondCurrentContent(requestId, serializeForSave(hostDoc, defaultIndent, settings.prettyPrintOnSave), hostDoc.document.revision);
     });
     const stopSession = host.onRequestSession((requestId) => host.respondSession(requestId, null));
     return () => { stopContent(); stopSession(); };
-  }, [host, hostDoc, defaultIndent]);
+  }, [host, hostDoc, defaultIndent, settings.prettyPrintOnSave]);
 
   // Globale Absturzspuren (AP15 Story 2, 3): window.onerror/unhandledrejection landen im Log.
   useEffect(() => installGlobalErrorLogging(), []);
@@ -592,7 +595,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     if (
       sourceState?.tabId === activeTab.id &&
       sourceState.revision === activeDoc.document.revision &&
-      sourceState.defaultIndent === defaultIndent
+      sourceState.defaultIndent === defaultIndent &&
+      sourceState.prettyPrint === settings.prettyPrintOnSave
     ) {
       return;
     }
@@ -603,7 +607,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     const visibleRoot = root;
     const chain = selectedRow ? [...selectedRow.ancestors, selectedRow.node] : [visibleRoot];
     const timer = window.setTimeout(() => {
-      const text = sourceTextOf(doc, focusNode, defaultIndent);
+      const prettyPrint = settings.prettyPrintOnSave;
+      const text = sourceTextOf(doc, focusNode, defaultIndent, prettyPrint);
       const jumpLine = opening
         ? sourceLineOf({
             format: doc.format,
@@ -613,7 +618,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
             rangesFrom: !focusNode && doc.format === "xml" && text === doc.sourceText ? doc.document.root : undefined,
           })
         : null;
-      setSourceState({ tabId, revision: doc.document.revision, defaultIndent, text, jumpLine });
+      setSourceState({ tabId, revision: doc.document.revision, defaultIndent, prettyPrint, text, jumpLine });
     }, 0);
     return () => window.clearTimeout(timer);
   });
@@ -1174,6 +1179,14 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     activeDoc?.commandBus.redo();
   }
 
+  /** "Dokument formatieren": ONE undo step over the whole document (never a focus subtree) that
+   * makes the next save write it formatted with the indentation setting. */
+  function handleFormatDocument(): void {
+    if (!activeDoc) return;
+    activeDoc.commandBus.execute(createFormatDocumentCommand(activeDoc.document, defaultIndent));
+    setStatus(t("format.done"));
+  }
+
   /** Strg+Plus / Strg+Shift+Plus / Entf / Strg+D and the comment actions: selection-scoped
    * Baumaktionen without a payload. */
   function handleSelectionAction(kind: SelectionActionKind): void {
@@ -1318,6 +1331,9 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
       case "redo":
         handleRedo();
         break;
+      case "formatDocument":
+        handleFormatDocument();
+        break;
       case "addChild":
         handleSelectionAction("add-child");
         break;
@@ -1378,7 +1394,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
         if (ctrl && event.key.toLowerCase() === "f") event.preventDefault();
         return;
       }
-      if (ctrl && event.key.toLowerCase() === "f") {
+      // Strg+Alt+F is "Dokument formatieren", not search (resolveShortcut below).
+      if (ctrl && !event.altKey && event.key.toLowerCase() === "f") {
         if (!activeDoc) return;
         event.preventDefault();
         if (!isActionEnabled("search", actionContext)) return; // e.g. while the source is shown
@@ -1873,6 +1890,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
         items: [
           actionProps("undo"),
           actionProps("redo"),
+          "separator",
+          actionProps("formatDocument"),
           "separator",
           actionProps("addChild"),
           actionProps("addSibling"),

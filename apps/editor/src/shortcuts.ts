@@ -24,6 +24,7 @@ export type ShortcutAction =
   | "copyName"
   | "toggleFullscreen"
   | "zoomReset"
+  | "formatDocument"
   | "copyNode"
   | "pasteNode"
   | "addChild"
@@ -57,6 +58,10 @@ export function resolveShortcut(event: ShortcutKeyInfo, context: ShortcutContext
 
   if (event.key === "F11" && !ctrl && !alt && !event.shiftKey) return "toggleFullscreen";
   if (ctrl && !alt && !event.shiftKey && key === "0") return "zoomReset";
+  // Strg+Alt+F (Dokument formatieren) braucht keine Auswahl. `code` statt `key`: unter macOS
+  // erzeugt Alt+F ein "ƒ". Unter Windows ist AltGr = Strg+Alt; AltGr+F belegt in gängigen
+  // Layouts kein Zeichen, in Texteingaben greift der Text-Eingabe-Guard von App.tsx vorher.
+  if (ctrl && alt && !event.shiftKey && (key === "f" || event.code === "KeyF")) return "formatDocument";
   if (ctrl && key === "s") return event.shiftKey ? "saveAs" : "save";
   if (ctrl && !event.shiftKey && key === "z") return "undo";
   if ((ctrl && event.shiftKey && key === "z") || (ctrl && key === "y")) return "redo";

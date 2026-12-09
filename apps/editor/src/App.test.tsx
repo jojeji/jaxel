@@ -94,6 +94,10 @@ const SAMPLE_JSON = `{
   }
 }`;
 
+/** Eigenwilliges Layout: Inline-Array, Doppelpunkt ohne Leerzeichen, Tabulator-Einrückung. */
+const ODD_LAYOUT_JSON = '{\n\t"name":"Anna",\n\t"tags": [1, 2,3]\n}\n';
+const MINIFIED_JSON = '{"name":"Anna","tags":[1,2,3]}';
+
 /** A key that cannot become an XML element name (leading digit + space) — the conversion must
  * refuse this document rather than silently renaming it. */
 const UNCONVERTIBLE_JSON = `{
@@ -136,6 +140,8 @@ const FILES: Record<string, string> = {
   "/fake/namespaced.xml": NAMESPACED_XML,
   "/fake/sample.json": SAMPLE_JSON,
   "/fake/berichte.json": UNCONVERTIBLE_JSON,
+  "/fake/eigenwillig.json": ODD_LAYOUT_JSON,
+  "/fake/minifiziert.json": MINIFIED_JSON,
 };
 
 const writeText = vi.fn().mockResolvedValue(undefined);
@@ -3702,5 +3708,110 @@ describe("JSONL (nur ansehen)", () => {
     expect(await screen.findByText(/JSONL-Dateien kann Jaxel nur ansehen/)).toBeInTheDocument();
     expect(writeCalls()).toHaveLength(0);
     expect(screen.queryByText("Nach JSON konvertieren?")).not.toBeInTheDocument();
+  });
+});
+
+describe("Format erhalten, Pretty-Print und „Dokument formatieren“", () => {
+  function writtenContent(): string | null {
+    const call = vi
+      .mocked(invoke)
+      .mock.calls.filter(([cmd]) => cmd === "write_text_file")
+      .at(-1);
+    return call ? ((call[1] as { content: string }).content ?? null) : null;
+  }
+  const tabOf = (name: string): HTMLElement => screen.getByText(name, { selector: ".tab__label" }).closest(".tab")!;
+
+  it("Einstellungsdialog: Pretty-Print ist standardmäßig aus, lässt sich einschalten und wird persistiert", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    const box = screen.getByRole("checkbox", { name: "Beim Speichern formatieren (Pretty-Print)" });
+    expect(box).not.toBeChecked();
+    expect(screen.getByText(/Die Datei wird so gespeichert, wie sie geöffnet wurde/)).toBeInTheDocument();
+    await user.click(box);
+    expect(box).toBeChecked();
+    expect(JSON.parse(localStorage.getItem("jaxel.settings")!)).toMatchObject({ prettyPrintOnSave: true });
+  });
+
+  it("Standard: Strg+S ohne Änderung schreibt JSON byte-identisch (eigenwilliges Layout)", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    vi.mocked(open).mockResolvedValueOnce("/fake/eigenwillig.json");
+    await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+    await screen.findByText("eigenwillig.json", { selector: ".tab__label" });
+    await user.keyboard("{Control>}s{/Control}");
+    await waitFor(() => expect(writtenContent()).not.toBeNull());
+    expect(writtenContent()).toBe(ODD_LAYOUT_JSON);
+  });
+
+  it("Pretty-Print an: Strg+S ohne Änderung schreibt die formatierte Fassung, Tab bleibt sauber", async () => {
+    localStorage.setItem("jaxel.settings", JSON.stringify({ prettyPrintOnSave: true, indent: 4 }));
+    const user = userEvent.setup();
+    renderApp();
+    vi.mocked(open).mockResolvedValueOnce("/fake/eigenwillig.json");
+    await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+    await screen.findByText("eigenwillig.json", { selector: ".tab__label" });
+    expect(tabOf("eigenwillig.json")).not.toHaveClass("tab--dirty");
+    await user.keyboard("{Control>}s{/Control}");
+    await waitFor(() => expect(writtenContent()).not.toBeNull());
+    expect(writtenContent()).toBe('{\n    "name": "Anna",\n    "tags": [\n        1,\n        2,\n        3\n    ]\n}\n');
+    expect(tabOf("eigenwillig.json")).not.toHaveClass("tab--dirty");
+  });
+
+  it("Menü Bearbeiten → Dokument formatieren: dirty, Strg+Z macht es rückgängig, Strg+Alt+F wirkt wie das Menü", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    vi.mocked(open).mockResolvedValueOnce("/fake/minifiziert.json");
+    await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+    await screen.findByText("minifiziert.json", { selector: ".tab__label" });
+    expect(tabOf("minifiziert.json")).not.toHaveClass("tab--dirty");
+
+    await user.click(screen.getByRole("menuitem", { name: "Bearbeiten" }));
+    await user.click(screen.getByRole("menuitem", { name: /Dokument formatieren/ }));
+    expect(tabOf("minifiziert.json")).toHaveClass("tab--dirty");
+    await user.keyboard("{Control>}s{/Control}");
+    await waitFor(() => expect(writtenContent()).not.toBeNull());
+    expect(writtenContent()).toBe('{\n  "name": "Anna",\n  "tags": [\n    1,\n    2,\n    3\n  ]\n}');
+    await waitFor(() => expect(tabOf("minifiziert.json")).not.toHaveClass("tab--dirty"));
+
+    // Zweiter Durchgang per Tastenkürzel an einer frischen Datei: Formatieren, dann Undo.
+    cleanup();
+    vi.mocked(invoke).mockClear();
+    renderApp();
+    vi.mocked(open).mockResolvedValueOnce("/fake/minifiziert.json");
+    const user2 = userEvent.setup();
+    await user2.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+    await screen.findByText("minifiziert.json", { selector: ".tab__label" });
+    fireEvent.keyDown(window, { key: "f", code: "KeyF", ctrlKey: true, altKey: true });
+    await waitFor(() => expect(tabOf("minifiziert.json")).toHaveClass("tab--dirty"));
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    await waitFor(() => expect(tabOf("minifiziert.json")).not.toHaveClass("tab--dirty"));
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    await waitFor(() => expect(writtenContent()).not.toBeNull());
+    expect(writtenContent()).toBe(MINIFIED_JSON);
+  });
+
+  it("Dokument formatieren ist bei schreibgeschütztem JSONL ausgegraut und das Kürzel wirkt nicht", async () => {
+    const user = userEvent.setup();
+    renderApp();
+    vi.mocked(open).mockResolvedValueOnce("/fake/sauber.ndjson");
+    await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+    await screen.findByText("Schreibgeschützt (JSONL)");
+    await user.click(screen.getByRole("menuitem", { name: "Bearbeiten" }));
+    expect(screen.getByRole("menuitem", { name: /Dokument formatieren/ })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    fireEvent.keyDown(window, { key: "f", code: "KeyF", ctrlKey: true, altKey: true });
+    expect(screen.queryByText(/Dokument formatiert/)).not.toBeInTheDocument();
+  });
+
+  it("Quelltextansicht zeigt bei Pretty-Print an die formatierte Fassung", async () => {
+    localStorage.setItem("jaxel.settings", JSON.stringify({ prettyPrintOnSave: true, indent: 2 }));
+    const user = userEvent.setup();
+    renderApp();
+    vi.mocked(open).mockResolvedValueOnce("/fake/minifiziert.json");
+    await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+    await screen.findByText("minifiziert.json", { selector: ".tab__label" });
+    await user.keyboard("{Control>}u{/Control}");
+    await waitFor(() => expect(document.querySelector(".source-view")?.textContent).toContain('"name": "Anna"'));
   });
 });

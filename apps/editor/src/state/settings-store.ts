@@ -54,10 +54,14 @@ export interface Settings {
   editorFontSize: number;
   showAttributesPanel: boolean;
   recentFilesLimit: number;
-  /** Einrückung für neue/geänderte Knoten, neue Dokumente, Konvertierung und Dateien ohne
-   * erkennbare Einrückung. Eine in der Datei erkannte Einrückung hat Vorrang; die Einstellung
-   * formatiert nie ganze Dateien um. */
+  /** Einrückung für neue Dokumente, Konvertierung, Dateien ohne erkennbare Einrückung (XML) und —
+   * wenn gewünscht — das Formatieren ganzer Dateien (Pretty-Print beim Speichern, Befehl „Dokument
+   * formatieren“). Eine in der Datei erkannte Einrückung hat sonst Vorrang für geänderte Knoten. */
   indent: IndentSetting;
+  /** "Beim Speichern formatieren (Pretty-Print)": Speichern schreibt die ganze Datei voll formatiert
+   * mit `indent`, egal wie sie vorher aussah. Standard aus = das Format der Datei bleibt erhalten
+   * (docs/entscheidungen.md "Format erhalten, Pretty-Print als Option und Befehl"). */
+  prettyPrintOnSave: boolean;
 }
 
 export const EDITOR_FONT_SIZE_MIN = 10;
@@ -84,6 +88,7 @@ const DEFAULTS: Settings = {
   showAttributesPanel: true,
   recentFilesLimit: RECENT_FILES_LIMIT_DEFAULT,
   indent: INDENT_DEFAULT,
+  prettyPrintOnSave: false,
 };
 
 function load(): Settings {

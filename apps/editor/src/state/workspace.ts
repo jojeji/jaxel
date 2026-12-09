@@ -9,11 +9,15 @@ import {
   findAncestorChain,
   findNodeById,
   indentOf,
+  jsonFrameOf,
   parseDocument,
+  parseJson,
   parseXml,
   pathSegmentsOf,
   resolveNodeBySegments,
   serializeJson,
+  serializeJsonMinimal,
+  serializeXml,
   serializeXmlMinimal,
   syncByteRangesAfterSave,
   type ChangeBaseline,
@@ -180,35 +184,65 @@ function detectFormat(path: string, content: string): DocFormat {
 }
 
 /** The text the source view (Quelltextansicht, CONTEXT.md) shows: what saving would write now,
- * or — in a focus tab — the same for the focused subtree alone. */
+ * or — in a focus tab — the same for the focused subtree alone. `prettyPrint` is the "Beim
+ * Speichern formatieren" setting. */
 export function sourceTextOf(
   target: OpenDocumentState,
   focusNode: DocNode | null,
   defaultIndent: string = DEFAULT_INDENT,
+  prettyPrint = false,
 ): string {
-  if (!focusNode) return serializeForSave(target, defaultIndent);
-  const indent = indentOf(target.document, defaultIndent);
-  return target.format === "xml"
-    ? serializeXmlMinimal(target.sourceText, { root: focusNode, indent, epilog: "" })
-    : serializeJson({ root: focusNode, indent });
+  if (!focusNode) return serializeForSave(target, defaultIndent, prettyPrint);
+  const indent = prettyPrint ? defaultIndent : indentOf(target.document, defaultIndent);
+  if (target.format === "xml") {
+    return prettyPrint
+      ? serializeXml({ root: focusNode, indent, epilog: "" })
+      : serializeXmlMinimal(target.sourceText, { root: focusNode, indent, epilog: "" });
+  }
+  return serializeJson({ root: focusNode, indent });
 }
 
-/** `defaultIndent` is the user's setting: it applies only where the file had no indentation of
- * its own to detect (`document.detectedIndent`), and only to nodes that are re-serialized —
- * unchanged XML nodes keep their original bytes. */
-export function serializeForSave(target: OpenDocumentState, defaultIndent: string = DEFAULT_INDENT): string {
+/** The indentation a JSON file's freshly written parts use (`serializeJsonMinimal`): what the file
+ * has, else `null` = compact for a file that is minified — except when there is no style to keep
+ * yet (an empty or `{}`/`[]` document, e.g. a new one), where the user's setting applies. */
+function jsonIndentOf(target: OpenDocumentState, defaultIndent: string): string | null {
+  if (target.document.detectedIndent !== null) return target.document.detectedIndent;
+  const skeleton = ["", "{}", "[]"].includes(target.sourceText.trim());
+  return skeleton ? defaultIndent : null;
+}
+
+/**
+ * What saving writes now (docs/entscheidungen.md "Format erhalten, Pretty-Print als Option und
+ * Befehl").
+ * - Default: minimal-invasive for both formats — unchanged nodes keep their original bytes; changed
+ *   ones are written in the file's own indentation (`document.detectedIndent`). `defaultIndent`
+ *   (the user's setting) only applies where the file has none to detect (XML) or for a new,
+ *   empty JSON document; a minified JSON file gets compact text.
+ * - `prettyPrint`: the whole document is rebuilt from the model with `defaultIndent`, whatever
+ *   the file looked like before (XML with its declaration/prolog/epilog, JSON with the file's
+ *   leading/trailing whitespace and line ending).
+ */
+export function serializeForSave(
+  target: OpenDocumentState,
+  defaultIndent: string = DEFAULT_INDENT,
+  prettyPrint = false,
+): string {
   // View-only: the file text IS the document, there is nothing to serialize (and no save).
   if (target.format === "jsonl") return target.sourceText;
-  const indent = indentOf(target.document, defaultIndent);
-  return target.format === "xml"
-    ? serializeXmlMinimal(target.sourceText, {
-        root: target.document.root,
-        indent,
-        xmlDeclaration: target.document.xmlDeclaration,
-        prolog: target.document.prolog,
-        epilog: target.document.epilog,
-      })
-    : serializeJson({ root: target.document.root, indent });
+  const root = target.document.root;
+  if (target.format === "xml") {
+    const framing = {
+      xmlDeclaration: target.document.xmlDeclaration,
+      prolog: target.document.prolog,
+      epilog: target.document.epilog,
+    };
+    return prettyPrint
+      ? serializeXml({ root, indent: defaultIndent, ...framing })
+      : serializeXmlMinimal(target.sourceText, { root, indent: indentOf(target.document, defaultIndent), ...framing });
+  }
+  return prettyPrint
+    ? serializeJson({ root, indent: defaultIndent, frame: jsonFrameOf(target.sourceText) })
+    : serializeJsonMinimal(target.sourceText, { root, indent: jsonIndentOf(target, defaultIndent) });
 }
 
 
@@ -235,8 +269,15 @@ export class Workspace {
 
   constructor(private readonly host: WorkspaceHost) {}
 
+  /** "Beim Speichern formatieren" (Pretty-Print): saving rebuilds the whole file with `defaultIndent`. */
+  private prettyPrint = false;
+
   setDefaultIndent = (indent: string): void => {
     this.defaultIndent = indent;
+  };
+
+  setPrettyPrint = (on: boolean): void => {
+    this.prettyPrint = on;
   };
 
   getSnapshot = (): WorkspaceSnapshot => this.snapshot;
@@ -287,7 +328,7 @@ export class Workspace {
     const targetPath = path ?? Workspace.active(this.snapshot).tab?.filePath;
     const target = this.findDoc(targetPath);
     if (!target || isReadOnlyFormat(target.format)) return; // view-only: never written back
-    const text = serializeForSave(target, this.defaultIndent);
+    const text = serializeForSave(target, this.defaultIndent, this.prettyPrint);
     const revision = target.document.revision;
     const stat = await this.host.writeTextFile(target.filePath, text, target.encoding, target.bom);
     this.breadcrumb(`Datei gespeichert: ${target.filePath}`);
@@ -299,7 +340,7 @@ export class Workspace {
   saveFileAs = async (currentPath: string, newPath: string): Promise<void> => {
     const target = this.findDoc(currentPath);
     if (!target || isReadOnlyFormat(target.format)) return; // view-only: never written back
-    const text = serializeForSave(target, this.defaultIndent);
+    const text = serializeForSave(target, this.defaultIndent, this.prettyPrint);
     const revision = target.document.revision;
     const stat = await this.host.writeTextFile(newPath, text, target.encoding, target.bom);
     this.breadcrumb(`Datei gespeichert: ${newPath}`);
@@ -624,6 +665,13 @@ export class Workspace {
     }
     if (target.format === "xml") {
       syncByteRangesAfterSave(target.document.root, parseXml(text).root);
+    } else if (target.format === "json") {
+      syncByteRangesAfterSave(target.document.root, parseJson(text).root);
+    }
+    // The file's indentation is what it now is: a pretty-printed file got the setting's, and a
+    // JSON document that had none (new/empty) got it from the first write. A minified one stays null.
+    if (this.prettyPrint || (target.format === "json" && target.document.detectedIndent === null)) {
+      target.document.detectedIndent = detectIndent(text);
     }
     target.commandBus.markSaved();
     this.patchDoc(target.filePath, {
