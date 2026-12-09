@@ -11,6 +11,8 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-09
+
 ### Geändert
 
 - Standard: Dateien werden so gespeichert, wie sie geöffnet wurden. JSON wird nun wie XML
