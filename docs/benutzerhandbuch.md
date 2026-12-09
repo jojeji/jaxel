@@ -38,8 +38,19 @@ punktuell bearbeiten und Knotenpfade kopieren müssen.
   bis zum ersten Speichern als ungespeichert — auch nach „Rückgängig" —, damit der Inhalt beim
   Schließen nicht ohne Nachfrage verloren geht. `Strg+V` in einem offenen Dokument fügt dagegen
   wie bisher Knoten unter der Auswahl ein. Im VS-Code-Modus gibt es diese Funktion nicht.
-- **Speichern**: Toolbar-Button oder `Strg+S`. XML wird minimal-invasiv gespeichert: unveränderte
-  Bereiche der Datei bleiben byte-genau erhalten.
+- **Speichern**: Toolbar-Button oder `Strg+S`. Standardmäßig bleibt das Format der Datei erhalten:
+  XML **und JSON** werden minimal-invasiv gespeichert — unveränderte Bereiche (eigenwilliges Layout,
+  Inline-Arrays wie `[1, 2, 3]`, Zeilenenden, Schluss-Zeilenumbruch) bleiben byte-genau, ohne
+  Änderung gespeicherte Dateien sind byte-identisch. Geänderte Stellen werden in der Einrückung der
+  Datei geschrieben; eine minifizierte JSON-Datei bleibt einzeilig. Wer stattdessen die ganze Datei
+  formatiert haben möchte, nutzt die Einstellung „Beim Speichern formatieren“ oder den Befehl
+  „Dokument formatieren“ (siehe unten).
+- **Dokument formatieren**: Menü „Bearbeiten" → „Dokument formatieren" oder `Strg+Alt+F` formatiert
+  das ganze Dokument einmalig mit der eingestellten Einrückung (auch in einer Fokus-Ansicht, immer
+  das ganze Dokument). Es ist ein einzelner Schritt für „Rückgängig", markiert das Dokument als
+  geändert, und das nächste Speichern schreibt die formatierte Fassung. Nicht für JSONL. Bei XML
+  entscheidet der Serializer über Whitespace in Textinhalten — bei gemischtem Inhalt oder
+  `xml:space="preserve"` kann sich dort Leerraum ändern.
 - **Speichern unter**: Menü „Datei" → „Speichern unter…" oder `Strg+Shift+S` — legt eine Kopie
   unter neuem Namen/Pfad an; der Tab wechselt danach auf die neue Datei.
 - **XML in JSON umwandeln (und umgekehrt)**: Dafür gibt es keinen eigenen Menüpunkt — wählen Sie
@@ -135,7 +146,16 @@ dekodierten Inhalt weiterhin temporär und öffnet ihn mit dem Standardprogramm 
 
 Dateien mit der Endung `.jsonl` oder `.ndjson` (egal ob groß oder klein geschrieben) öffnet Jaxel
 als **JSON Lines**: ein JSON-Wert pro Zeile, wie ihn MongoDB seit Version 4.4 im Log schreibt.
-Es gibt keine Inhaltserkennung — eine Logdatei mit anderer Endung öffnet wie bisher.
+
+**Erkennung am Inhalt:** Auch Dateien mit anderem Namen (`mongod.log`, `.txt`, ohne Endung — und
+selbst `.json`) öffnet Jaxel richtig. Reihenfolge: `.xml` ist XML; sonst beginnt der Inhalt mit `<`
+(nicht bei `.json`) → XML; sonst wird er als JSON gelesen. Nur wenn das scheitert, versucht Jaxel
+JSONL — und nimmt es an, wenn mindestens 2 nicht-leere Zeilen gültiges JSON sind und mindestens
+80 % aller nicht-leeren Zeilen (so geht ein Log mit halb geschriebener letzter Zeile durch). Dann
+erscheint einmalig die Meldung „Als JSONL erkannt (eine JSON-Zeile pro Datensatz) –
+schreibgeschützt“. Andernfalls zeigt Jaxel die normale JSON-Fehlermeldung. Das gilt für alle Wege
+(Öffnen, Ziehen, „Öffnen mit“, Zuletzt geöffnet, Sitzung, Neuladen); der Öffnen-Dialog bietet
+zusätzlich `.log`/`.txt` und „All files“ an.
 
 - **Darstellung:** Wie ein JSON-Array auf oberster Ebene — unter der Wurzel `$root` steht ein
   Eintrag `$root` je Datensatz (Zeile). Pfade lauten daher `$root[3].attr.durationMillis`.
@@ -376,11 +396,13 @@ EIN Akzentton, kontrastgeprüft), **Sprache** (Deutsch/Englisch), Such-Filter-Ve
 Neuladen ein-/ausschalten), **Schriftgröße im Editor** (10–20 px), die **Anzahl zuletzt geöffneter
 Dateien** (0–50, Standard 8; 0 leert und verbirgt die Liste) und ob das **Attribute-Panel**
 angezeigt wird. Unter „Speichern“ stellt **Einrückung** (1–8 Leerzeichen oder Tabulator, Standard
-2 Leerzeichen) ein, wie neue und geänderte Knoten beim Speichern eingerückt werden — außerdem
-für neue Dokumente und die XML↔JSON-Konvertierung. **Hat eine Datei erkennbar eine eigene
-Einrückung (z. B. 4 Leerzeichen oder Tabs), hat diese Vorrang**; die Einstellung gilt nur für
-Dateien ohne erkennbare Einrückung (z. B. einzeilig/minifiziert). Unveränderte Teile einer Datei
-werden nie umformatiert. Unter „Programmstart“ startet **„Fenster maximiert starten“** (Standard aus) das
+2 Leerzeichen) die Einrückung für neue Dokumente, die XML↔JSON-Konvertierung, XML-Dateien ohne
+erkennbare Einrückung und das Formatieren ein. **Hat eine Datei erkennbar eine eigene Einrückung
+(z. B. 4 Leerzeichen oder Tabs), hat diese beim normalen Speichern Vorrang**; minifiziertes JSON
+bleibt kompakt. Unveränderte Teile einer Datei werden nie umformatiert. **„Beim Speichern
+formatieren (Pretty-Print)“** (Standard aus) ändert das: Dann wird beim Speichern immer die ganze
+Datei mit der eingestellten Einrückung neu geschrieben — auch ohne inhaltliche Änderung und auch
+wenn sie vorher schon formatiert war; die Quelltextansicht zeigt dann die formatierte Fassung. Unter „Programmstart“ startet **„Fenster maximiert starten“** (Standard aus) das
 Fenster maximiert, die Taskleiste bleibt sichtbar. Das Fenster erscheint dabei kurz in
 Normalgröße, bis die Oberfläche geladen ist. Lange Werte und Attribute umbrechen im Baum bis zu vier Zeilen; der vollständige
 Text ist per Tooltip erreichbar; beim Bearbeiten öffnet sich für Werte ebenfalls ein vierzeiliges
@@ -430,6 +452,7 @@ Dateipfade, Fehlermeldungen und technische Metadaten.
 | `Strg+S` | Speichern |
 | `Strg+Shift+S` | Speichern unter (mit der Endung des anderen Formats: umwandeln) |
 | `Strg+F` | Suchen/Ersetzen |
+| `Strg+Alt+F` | Dokument formatieren (unter Windows ist `AltGr` = `Strg+Alt`; `AltGr`+F erzeugt in gängigen Layouts kein Zeichen) |
 | `Strg+Alt+A` | Attribute-Panel ein-/ausblenden |
 | `NumPad *` | Alles aufklappen |
 | `NumPad /` | Alles zuklappen |

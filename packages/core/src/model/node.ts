@@ -59,6 +59,16 @@ export interface DocNode {
    */
   jsonArray?: boolean;
   /**
+   * JSON only: this node is one element of an array held by an object PROPERTY (`"tags": [..]`),
+   * which the tree folds into same-named siblings (docs/entscheidungen.md #4). Records where that
+   * whole array stood in the source — `range` in bytes like `byteRange`, and how many elements it
+   * had — so the minimal-invasive save can copy the array verbatim (`[1, 2, 3]` stays on one line,
+   * a one-element array stays an array) as long as its elements are all still there, untouched
+   * and in order. All elements of one array share this one object. Refreshed/dropped together with
+   * `byteRange`; never set on a node that did not come from parsed source.
+   */
+  jsonArraySource?: { range: [number, number]; count: number };
+  /**
    * JSONL only: this node stands for a line that is not valid JSON. `value` then holds the line's
    * raw text; `line` is its 1-based line number in the file, `message` the parser's error text
    * (with the position inside the line). Set by jsonl-import, never by an edit.

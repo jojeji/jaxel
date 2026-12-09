@@ -63,11 +63,13 @@ function sameShape(a: DocNode, b: DocNode): boolean {
 
 function copyByteRanges(existing: DocNode, fresh: DocNode): void {
   existing.byteRange = fresh.byteRange;
+  existing.jsonArraySource = fresh.jsonArraySource;
   existing.children.forEach((child, i) => copyByteRanges(child, fresh.children[i]!));
 }
 
 /** Clears the byteRange of `node` and its whole subtree. */
 export function stripByteRanges(node: DocNode): void {
   node.byteRange = undefined;
+  node.jsonArraySource = undefined;
   for (const child of node.children) stripByteRanges(child);
 }

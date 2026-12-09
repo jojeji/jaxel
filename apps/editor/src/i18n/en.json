@@ -114,7 +114,7 @@
   "settings.indent.space": "space",
   "settings.indent.spaces": "spaces",
   "settings.indent.tab": "Tab",
-  "settings.indentHint": "Applies to new and changed nodes, new documents, conversion and files without detectable indentation. Indentation detected in a file takes precedence; unchanged parts of the file are left untouched.",
+  "settings.indentHint": "Applies to new documents, conversion, files without detectable indentation (XML) and to formatting (pretty-print, \"Format document\"). Otherwise the indentation detected in a file takes precedence; unchanged parts of the file are left untouched; minified JSON stays compact.",
   "reload.title": "File changed externally",
   "reload.messageClean": "“{name}” was changed by another program. Reload now?",
   "reload.messageDirty": "“{name}” was changed by another program — there are also unsaved changes here. Reloading discards those unsaved changes.",
@@ -222,9 +222,14 @@
   "shortcut.zoom": "Font size",
   "shortcut.mouseWheel": "Wheel",
   "jsonl.readOnly": "Read-only (JSONL)",
+  "jsonl.detected": "Detected as JSONL (one JSON record per line) – read-only",
   "jsonl.invalidLine": "Line {line}: invalid JSON",
   "jsonl.invalidOne": "{n} invalid line",
   "jsonl.invalidMany": "{n} invalid lines",
   "jsonl.jumpToFirst": "Jump to first",
-  "jsonl.saveAsNotPossible": "The .jsonl/.ndjson extension is not possible: Jaxel can only view JSONL files, not write them."
+  "jsonl.saveAsNotPossible": "The .jsonl/.ndjson extension is not possible: Jaxel can only view JSONL files, not write them.",
+  "settings.prettyPrint": "Format on save (pretty-print)",
+  "settings.prettyPrintHint": "Off (default): the file is saved the way it was opened; only changed parts are rewritten. On: saving reformats the whole file with the indentation above, even without any content change. For a one-time reformat use Edit → Format document.",
+  "menuBar.formatDocument": "Format document",
+  "format.done": "Document formatted – saving will write the formatted version."
 }

@@ -1195,3 +1195,84 @@ Ergänzt #1 (dort „konfigurierbare Einrückungsregel“, bisher nicht umgesetz
    XML-Knoten behalten ihre Original-Bytes. Ein „Formatieren“-/Re-Indent-Feature gibt es nicht und
    wird hier nicht eingeführt. JSONL ist schreibgeschützt und nicht betroffen; die visuelle
    Einrückung im Baum (px) ist unabhängig.
+
+## 2026-12-09 — Grilling: Format erhalten, Pretty-Print als Option und Befehl, JSON minimal-invasiv
+
+Auslöser: Kundenfeedback (Marcel), vom PO entschieden: „Im Default soll eine Datei so geöffnet und
+gespeichert werden, dass nichts am Format geändert wird. Ist Pretty-Print aktiv, greift die
+Darstellung mit der Einrückungs-Einstellung, und beim Speichern (auch ohne inhaltliche Änderung)
+wird die Datei so abgespeichert — unabhängig davon, ob sie vorher schon formatiert war.“ Ergänzt
+#1 und den Eintrag „Einrückung einstellbar, aus Datei erkannt“; dessen Punkt 3 („ein
+Formatieren-Feature gibt es nicht“) ist damit überholt (nicht umgeschrieben, hier ersetzt).
+
+1. **Standard ändert nichts am Format.** Eine ohne Änderung gespeicherte XML- oder JSON-Datei ist
+   byte-identisch; bei Änderungen werden nur die geänderten Knoten und ihre Vorfahren neu
+   geschrieben.
+2. **JSON wird nun minimal-invasiv gespeichert (wie XML).** Jeder JSON-Knoten bekommt beim Parsen
+   eine `byteRange` (UTF-8-Bytes, gleiche Tabelle wie XML, `format/byte-offsets.ts`) — bewusst die
+   Spanne seines WERTES, nie des Schlüssels: Array-Elemente haben keinen Schlüssel, und ein Knoten
+   kann zwischen den beiden Rollen verschoben werden; `serializeJsonMinimal` schreibt den
+   Schlüssel selbst. Ein Array an einer Objekt-Eigenschaft (`"tags": [..]`) ist im Baum nur eine
+   Gruppe gleichnamiger Geschwister ohne eigenen Knoten; damit es verbatim bleibt (`[1, 2, 3]`
+   einzeilig, ein Ein-Element-Array bleibt Array), tragen seine Elemente die gemeinsame Angabe
+   `jsonArraySource {range, count}`; verbatim wird nur kopiert, wenn alle Elemente noch da, unberührt
+   und in Reihenfolge sind. Die vorhandene Infrastruktur wird wiederverwendet (Invalidierung im
+   CommandBus, Auffrischen nach dem Speichern per `syncByteRangesAfterSave`, das nun auch
+   `jsonArraySource` nachzieht/verwirft) — kein Parallelmechanismus. Hat die Wurzel noch ihre
+   `byteRange`, ist nichts geändert und die Quelle wird unverändert zurückgegeben. Whitespace vor/nach
+   dem Top-Level-Wert (Schluss-Zeilenumbruch) und das Zeilenende (CRLF/LF) der Datei bleiben erhalten
+   und gelten auch für neu geschriebenen Text.
+3. **Stil neu geschriebener JSON-Teile:** erkannte Dateieinrückung (`detectedIndent`); ist die Datei
+   minifiziert/einzeilig (keine erkennbar), schreibt `serializeJsonMinimal` kompakt, mit dem
+   Leerzeichen-Stil der Datei nach `:` und `,` (aus den ersten 64 KB). Ausnahme: leere/`{}`/`[]`-
+   Dokumente (z. B. neue) haben keinen Stil und nehmen die Einrückungs-Einstellung. Nach dem
+   Speichern merkt sich das Dokument eine nun vorhandene Einrückung (JSON ohne bisherige).
+4. **Einstellung „Beim Speichern formatieren (Pretty-Print)“, Standard aus.** An: Speichern schreibt
+   die ganze Datei neu aus dem Modell mit der Einrückungs-Einstellung (XML: `serializeXml` mit
+   Deklaration/Prolog/Epilog; JSON: `serializeJson` mit Leerraum vor/nach dem Wert und Zeilenende der
+   Datei) — egal ob vorher formatiert und auch ohne inhaltliche Änderung. Die Quelltextansicht zeigt
+   dann diese Fassung. Der Dirty-Marker wird dafür NICHT gesetzt; Speichern war und ist nicht an
+   „dirty“ gebunden und daher auch bei sauberem Dokument möglich. Danach merkt sich das Dokument die
+   Einrückung der geschriebenen Datei.
+5. **Befehl „Dokument formatieren“** (Bearbeiten-Menü, `Strg+Alt+F`): `createFormatDocumentCommand`
+   ist ein normaler Command (Invariante #2, ein Undo-Schritt) mit `byteRangeChain` = ALLE Knoten des
+   Dokuments (der CommandBus löscht und stellt sie nach den üblichen Save-Epochen-Regeln wieder
+   her) und setzt `detectedIndent` auf die Einstellung (Undo setzt den alten Wert zurück). Er
+   serialisiert nichts selbst: ohne verbleibende Spannen baut das normale Speichern alles neu auf,
+   mit derselben Ausgabe wie Pretty-Print. Markiert das Dokument als geändert; immer das ganze
+   Dokument, auch im Fokus-Tab; nicht für JSONL. Ein zweiter Mechanismus („Format-Flag“ am Dokument)
+   wurde verworfen: er hätte neben Baum und Undo-Stapel einen weiteren Zustand bedeutet.
+6. **Rolle der Einrückungs-Einstellung nun:** neue Dokumente, Konvertierung, Dateien ohne
+   erkennbare Einrückung (XML), leere JSON-Dokumente, sowie Pretty-Print und „Dokument formatieren“.
+   Sonst gilt die erkannte Datei-Einrückung; minifiziertes JSON bleibt kompakt.
+7. **Unverändert (bestehende Grenzen):** Was `serializeXml` mit Text-Whitespace tut (gemischter
+   Inhalt, `xml:space="preserve"`), wird nicht angefasst — Pretty-Print/Formatieren kann dort
+   Whitespace verändern. Die Abbildung #4 bleibt verlustbehaftet für neu geschriebene Eltern: ein
+   leeres Array als Eigenschaft (`"b": []`) und ein Array mit einem Element, dessen Element selbst
+   geändert wurde, werden nicht als Array zurückgeschrieben; Schlüssel eines neu geschriebenen
+   Objekts werden neu escaped; ein verschobener mehrzeiliger Knoten behält die Einrückung seines
+   Quelltextes.
+
+## 2026-12-09 — Grilling: Format am Inhalt erkennen, JSONL als Ausweichweg
+
+Anlass: Eine `mongod.log` (JSONL-Inhalt) scheiterte mit einem JSON-Parse-Fehler, weil nur die
+Endung JSONL auslöste. Entschieden (PO):
+
+1. **Reihenfolge XML → JSON → JSONL.** `.xml` und `.jsonl`/`.ndjson` entscheiden wie bisher allein.
+   Für `.json` UND alle anderen/fehlenden Endungen: erstes Nicht-Leerzeichen `<` → XML (außer bei
+   `.json`); sonst JSON parsen; klappt es → JSON; scheitert es → JSONL-Versuch.
+2. **JSONL-Schwellen** (`JSONL_MIN_VALID_LINES = 2`, `JSONL_MIN_VALID_RATIO = 0.8`, in
+   `packages/core/src/format/detect-format.ts`): mindestens 2 gültige nicht-leere Zeilen UND
+   mindestens 80 % der nicht-leeren Zeilen gültig. Die 80 % lassen eine halb geschriebene letzte
+   Zeile eines wachsenden Logs (und vereinzelte Müllzeilen) durch, halten aber eingerücktes JSON mit
+   Syntaxfehler (fast nur Fragmentzeilen) als JSON-Fehler. Gilt auch für `.json`.
+3. Erkannt als JSONL → schreibgeschützt wie bisher, einmalige Info-Meldung (Statusmeldung) beim
+   Öffnen über `openPath` (Dialog, Drag&Drop, „Öffnen mit“, Zuletzt geöffnet); die Sitzungs-
+   wiederherstellung öffnet still (die JSONL-Leiste zeigt „schreibgeschützt“ ohnehin). Nicht erkannt
+   → die ursprüngliche JSON-Fehlermeldung.
+4. **Neuladen** erkennt neu (gleiche Funktion); ändert sich das Format, wird es wie bei einer
+   Konvertierung ausgetauscht. „Neu aus Zwischenablage“ (`formatOfContent`) und „Speichern unter“
+   (`formatOfExtension`) bleiben unverändert; eine erkannte `.log` speichert nicht.
+5. Kein Doppel-Parse im Normalfall: der JSON-Parse liefert das Ergebnis; JSONL nur im Fehlerfall.
+6. **Öffnen-Dialog:** Filter um `log`, `txt` erweitert, zweiter Filter „All files“ (`*`). Filternamen
+   sind (wie bisher) nicht übersetzt.

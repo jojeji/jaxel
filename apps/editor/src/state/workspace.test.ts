@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createFormatDocumentCommand,
   createInsertNodeCommand,
   createNode,
   createSetValueCommand,
@@ -650,6 +651,51 @@ describe("JSONL (nur ansehen)", () => {
   });
 });
 
+describe("Format am Inhalt erkennen (JSONL als Ausweichweg)", () => {
+  const MONGO = '{"t":{"$date":"2026-01-01"},"c":"NETWORK","msg":"a"}\n{"t":{"$date":"2026-01-02"},"c":"ACCESS","msg":"b"}\n';
+
+  it("öffnet mongod.log als JSONL, meldet es, speichert nicht", async () => {
+    const host = new InMemoryHost({ "/mongod.log": MONGO });
+    const workspace = new Workspace(host);
+    const result = await workspace.openFile("/mongod.log");
+    expect(result.sniffedJsonl).toBe(true);
+    const doc = active(workspace).doc;
+    expect(doc.format).toBe("jsonl");
+    expect(doc.document.root.children).toHaveLength(2);
+    await workspace.saveFile("/mongod.log");
+    expect(host.writes).toEqual([]);
+  });
+
+  it("echtes JSON und .jsonl melden nichts", async () => {
+    const host = new InMemoryHost({ "/a.json": '{"a":1}', "/b.jsonl": MONGO, "/c.txt": "<x/>" });
+    const workspace = new Workspace(host);
+    expect((await workspace.openFile("/a.json")).sniffedJsonl).toBe(false);
+    expect((await workspace.openFile("/b.jsonl")).sniffedJsonl).toBe(false);
+    await workspace.openFile("/c.txt");
+    expect(active(workspace).doc.format).toBe("xml");
+  });
+
+  it("Neuladen bleibt JSONL und erkennt Formatwechsel neu", async () => {
+    const host = new InMemoryHost({ "/mongod.log": MONGO });
+    const workspace = new Workspace(host);
+    await workspace.openFile("/mongod.log");
+    host.files.set("/mongod.log", MONGO + '{"c":"X"}\n');
+    await workspace.reloadFile("/mongod.log", null, []);
+    expect(active(workspace).doc.format).toBe("jsonl");
+    expect(active(workspace).doc.document.root.children).toHaveLength(3);
+    host.files.set("/mongod.log", '{"a":1}');
+    await workspace.reloadFile("/mongod.log", null, []);
+    expect(active(workspace).doc.format).toBe("json");
+  });
+
+  it("kaputtes JSON liefert die JSON-Fehlermeldung, nicht JSONL", async () => {
+    const host = new InMemoryHost({ "/b.json": '{\n  "a": 1\n  "b": 2\n}\n' });
+    const workspace = new Workspace(host);
+    await expect(workspace.openFile("/b.json")).rejects.toThrow(/position/);
+    expect(workspace.getSnapshot().docs).toHaveLength(0);
+  });
+});
+
 describe("Einrückung (erkannt aus der Datei, sonst Einstellung)", () => {
   const FOUR = `<?xml version="1.0" encoding="UTF-8"?>
 <catalog>
@@ -732,5 +778,131 @@ describe("Einrückung (erkannt aus der Datei, sonst Einstellung)", () => {
     workspace.setDefaultIndent("\t");
     await workspace.saveFile();
     expect(active(workspace).doc.sourceText).toBe(src);
+  });
+});
+
+describe("Format erhalten (Standard) und Pretty-Print", () => {
+  const ODD_JSON = '{\r\n  "name":"Zoë 😀",\r\n  "tags": [1, 2,3],\r\n    "o" : {"k":   true}\r\n}\r\n';
+  const ODD_XML = '<?xml version="1.0" encoding="UTF-8"?>\n<r>\n   <!-- c -->\n<a   x = "1">ä😀</a>\n\t<b/>\n</r>\n';
+
+  function setJsonValue(workspace: Workspace, name: string, value: string, type: "string" | "number" = "string"): void {
+    const { doc } = active(workspace);
+    const root = doc.document.root;
+    const node = root.children.find((c) => c.name === name)!;
+    doc.commandBus.execute(createSetValueCommand(node, value, type, [root]));
+  }
+
+  it("Standard: unverändert gespeicherte Dateien bleiben byte-identisch (JSON, XML, mit BOM)", async () => {
+    const host = new InMemoryHost({ "/a.json": ODD_JSON, "/a.xml": ODD_XML, "/b.json": ODD_JSON });
+    host.boms.add("/b.json");
+    const workspace = new Workspace(host);
+    for (const path of ["/a.json", "/a.xml", "/b.json"]) {
+      await workspace.openFile(path);
+      await workspace.saveFile(path);
+      expect(host.files.get(path), path).toBe(path === "/a.xml" ? ODD_XML : ODD_JSON);
+    }
+    expect(host.boms.has("/b.json")).toBe(true);
+  });
+
+  it("Standard: eine Wertänderung in JSON fasst nur den Pfad dorthin an; mehrere Speicherzyklen", async () => {
+    const { host, workspace } = await openCatalog({ "/a.json": ODD_JSON });
+    setJsonValue(workspace, "name", "Ünï 😀😀");
+    await workspace.saveFile();
+    expect(host.files.get("/a.json")).toBe(
+      '{\r\n  "name": "Ünï 😀😀",\r\n  "tags": [1, 2,3],\r\n  "o": {"k":   true}\r\n}\r\n',
+    );
+    setJsonValue(workspace, "name", "x");
+    await workspace.saveFile();
+    expect(JSON.parse(host.files.get("/a.json")!)).toEqual({ name: "x", tags: [1, 2, 3], o: { k: true } });
+    expect(host.files.get("/a.json")).toContain('"tags": [1, 2,3]');
+    expect(active(workspace).doc.isDirty).toBe(false);
+  });
+
+  it("Standard: minifiziertes JSON bleibt mit einer Wertänderung einzeilig, auch bei anderer Einstellung", async () => {
+    const { host, workspace } = await openCatalog({ "/m.json": '{"a":1,"b":{"c":[1,2]},"d":"x"}' });
+    workspace.setDefaultIndent("\t");
+    setJsonValue(workspace, "a", "2", "number");
+    expect(sourceTextOf(active(workspace).doc, null, "\t")).toBe('{"a":2,"b":{"c":[1,2]},"d":"x"}');
+    await workspace.saveFile();
+    expect(host.files.get("/m.json")).toBe('{"a":2,"b":{"c":[1,2]},"d":"x"}');
+    expect(active(workspace).doc.document.detectedIndent).toBeNull();
+  });
+
+  it("Pretty-Print an: Speichern ohne Änderung schreibt formatiert, auch wenn die Datei schon formatiert war", async () => {
+    const host = new InMemoryHost({ "/a.json": ODD_JSON, "/a.xml": ODD_XML, "/f.json": '{\n    "a": 1\n}\n' });
+    const workspace = new Workspace(host);
+    workspace.setPrettyPrint(true);
+    workspace.setDefaultIndent("  ");
+    await workspace.openFile("/a.json");
+    expect(active(workspace).doc.isDirty).toBe(false);
+    expect(sourceTextOf(active(workspace).doc, null, "  ", true)).toBe(
+      '{\r\n  "name": "Zoë 😀",\r\n  "tags": [\r\n    1,\r\n    2,\r\n    3\r\n  ],\r\n  "o": {\r\n    "k": true\r\n  }\r\n}\r\n',
+    );
+    await workspace.saveFile();
+    expect(host.files.get("/a.json")).toBe(
+      '{\r\n  "name": "Zoë 😀",\r\n  "tags": [\r\n    1,\r\n    2,\r\n    3\r\n  ],\r\n  "o": {\r\n    "k": true\r\n  }\r\n}\r\n',
+    );
+    expect(active(workspace).doc.isDirty).toBe(false);
+
+    await workspace.openFile("/a.xml");
+    await workspace.saveFile("/a.xml");
+    expect(host.files.get("/a.xml")).toBe(
+      '<?xml version="1.0" encoding="UTF-8"?>\n<r>\n  <!-- c -->\n  <a x="1">ä😀</a>\n  <b/>\n</r>\n',
+    );
+
+    // Already formatted, but with another indentation: the setting wins.
+    await workspace.openFile("/f.json");
+    await workspace.saveFile("/f.json");
+    expect(host.files.get("/f.json")).toBe('{\n  "a": 1\n}\n');
+  });
+
+  it("Pretty-Print aus: dieselbe Datei bleibt unangetastet, Quelltextansicht zeigt den Dateitext", async () => {
+    const { host, workspace } = await openCatalog({ "/a.json": ODD_JSON });
+    workspace.setPrettyPrint(true);
+    workspace.setPrettyPrint(false);
+    expect(sourceTextOf(active(workspace).doc, null, "  ", false)).toBe(ODD_JSON);
+    await workspace.saveFile();
+    expect(host.files.get("/a.json")).toBe(ODD_JSON);
+  });
+
+  it("Pretty-Print an: danach merkt sich das Dokument die Einrückung der geschriebenen Datei", async () => {
+    const { workspace } = await openCatalog({ "/m.json": '{"a":1,"b":[1,2]}' });
+    workspace.setPrettyPrint(true);
+    workspace.setDefaultIndent("\t");
+    await workspace.saveFile();
+    expect(active(workspace).doc.document.detectedIndent).toBe("\t");
+    workspace.setPrettyPrint(false);
+    setJsonValue(workspace, "a", "5", "number");
+    expect(sourceTextOf(active(workspace).doc, null, "  ", false)).toBe('{\n\t"a": 5,\n\t"b": [\n\t\t1,\n\t\t2\n\t]\n}');
+  });
+
+  it("Befehl „Dokument formatieren“: ein Undo-Schritt, dirty, danach schreibt Speichern die formatierte Fassung", async () => {
+    const { host, workspace } = await openCatalog({ "/a.json": ODD_JSON });
+    const { doc } = active(workspace);
+    doc.commandBus.execute(createFormatDocumentCommand(doc.document, "\t"));
+    expect(active(workspace).doc.isDirty).toBe(true);
+    await workspace.saveFile();
+    expect(host.files.get("/a.json")).toBe('{\r\n\t"name": "Zoë 😀",\r\n\t"tags": [\r\n\t\t1,\r\n\t\t2,\r\n\t\t3\r\n\t],\r\n\t"o": {\r\n\t\t"k": true\r\n\t}\r\n}\r\n');
+    expect(active(workspace).doc.isDirty).toBe(false);
+    expect(active(workspace).doc.document.detectedIndent).toBe("\t");
+    // Undo after the save: dirty again (baseline moved), and the next save is still valid JSON.
+    doc.commandBus.undo();
+    expect(active(workspace).doc.isDirty).toBe(true);
+    await workspace.saveFile();
+    expect(JSON.parse(host.files.get("/a.json")!)).toEqual(JSON.parse(ODD_JSON));
+  });
+
+  it("Befehl formatiert XML und lässt sich vor dem Speichern rückgängig machen", async () => {
+    const { host, workspace } = await openCatalog({ "/a.xml": ODD_XML });
+    const { doc } = active(workspace);
+    doc.commandBus.execute(createFormatDocumentCommand(doc.document, "    "));
+    expect(sourceTextOf(active(workspace).doc, null, "  ")).toBe(
+      '<?xml version="1.0" encoding="UTF-8"?>\n<r>\n    <!-- c -->\n    <a x="1">ä😀</a>\n    <b/>\n</r>\n',
+    );
+    doc.commandBus.undo();
+    expect(active(workspace).doc.isDirty).toBe(false);
+    expect(sourceTextOf(active(workspace).doc, null, "  ")).toBe(ODD_XML);
+    await workspace.saveFile();
+    expect(host.files.get("/a.xml")).toBe(ODD_XML);
   });
 });

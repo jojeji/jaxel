@@ -114,7 +114,7 @@
   "settings.indent.space": "Leerzeichen",
   "settings.indent.spaces": "Leerzeichen",
   "settings.indent.tab": "Tabulator",
-  "settings.indentHint": "Gilt für neue und geänderte Knoten, neue Dokumente, Konvertierung und Dateien ohne erkennbare Einrückung. Eine in der Datei erkannte Einrückung hat Vorrang; unveränderte Teile der Datei bleiben unangetastet.",
+  "settings.indentHint": "Gilt für neue Dokumente, Konvertierung, Dateien ohne erkennbare Einrückung (XML) und fürs Formatieren (Pretty-Print, „Dokument formatieren“). Sonst gilt: Eine in der Datei erkannte Einrückung hat Vorrang; unveränderte Teile der Datei bleiben unangetastet; minifiziertes JSON bleibt kompakt.",
   "reload.title": "Datei wurde extern geändert",
   "reload.messageClean": "„{name}“ wurde von einem anderen Programm geändert. Jetzt neu laden?",
   "reload.messageDirty": "„{name}“ wurde von einem anderen Programm geändert — gleichzeitig gibt es hier ungespeicherte Änderungen. Neu laden verwirft diese ungespeicherten Änderungen.",
@@ -222,9 +222,14 @@
   "shortcut.zoom": "Schriftgröße",
   "shortcut.mouseWheel": "Mausrad",
   "jsonl.readOnly": "Schreibgeschützt (JSONL)",
+  "jsonl.detected": "Als JSONL erkannt (eine JSON-Zeile pro Datensatz) – schreibgeschützt",
   "jsonl.invalidLine": "Zeile {line}: ungültiges JSON",
   "jsonl.invalidOne": "{n} fehlerhafte Zeile",
   "jsonl.invalidMany": "{n} fehlerhafte Zeilen",
   "jsonl.jumpToFirst": "Zur ersten springen",
-  "jsonl.saveAsNotPossible": "Die Endung .jsonl/.ndjson ist nicht möglich: JSONL-Dateien kann Jaxel nur ansehen, nicht schreiben."
+  "jsonl.saveAsNotPossible": "Die Endung .jsonl/.ndjson ist nicht möglich: JSONL-Dateien kann Jaxel nur ansehen, nicht schreiben.",
+  "settings.prettyPrint": "Beim Speichern formatieren (Pretty-Print)",
+  "settings.prettyPrintHint": "Aus (Standard): Die Datei wird so gespeichert, wie sie geöffnet wurde; nur geänderte Stellen werden neu geschrieben. An: Beim Speichern wird die ganze Datei mit der Einrückung oben neu formatiert, auch ohne inhaltliche Änderung. Einmalig geht das mit Bearbeiten → Dokument formatieren.",
+  "menuBar.formatDocument": "Dokument formatieren",
+  "format.done": "Dokument formatiert – beim Speichern wird die formatierte Fassung geschrieben."
 }

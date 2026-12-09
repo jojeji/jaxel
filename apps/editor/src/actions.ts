@@ -20,6 +20,7 @@ export type AppActionId =
   | "saveAs"
   | "undo"
   | "redo"
+  | "formatDocument"
   | "addChild"
   | "addSibling"
   | "duplicate"
@@ -97,6 +98,8 @@ export const ACTIONS: Record<AppActionId, ActionSpec> = {
   },
   undo: { labelKey: "menuBar.undo", shortcut: (k) => `${k.ctrl}+Z`, enabled: (c) => !c.readOnly && c.canUndo },
   redo: { labelKey: "menuBar.redo", shortcut: (k) => `${k.ctrl}+Y`, enabled: (c) => !c.readOnly && c.canRedo },
+  // Whole document, one undo step; also from the source view (it needs no tree rows).
+  formatDocument: { labelKey: "menuBar.formatDocument", shortcut: (k) => `${k.ctrl}+Alt+F`, enabled: editable },
   addChild: {
     labelKey: "toolbar.addChild",
     shortcut: (k) => `${k.ctrl}+Shift++`,
