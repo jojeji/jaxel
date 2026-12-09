@@ -1252,3 +1252,27 @@ Formatieren-Feature gibt es nicht“) ist damit überholt (nicht umgeschrieben, 
    geändert wurde, werden nicht als Array zurückgeschrieben; Schlüssel eines neu geschriebenen
    Objekts werden neu escaped; ein verschobener mehrzeiliger Knoten behält die Einrückung seines
    Quelltextes.
+
+## 2026-12-09 — Grilling: Format am Inhalt erkennen, JSONL als Ausweichweg
+
+Anlass: Eine `mongod.log` (JSONL-Inhalt) scheiterte mit einem JSON-Parse-Fehler, weil nur die
+Endung JSONL auslöste. Entschieden (PO):
+
+1. **Reihenfolge XML → JSON → JSONL.** `.xml` und `.jsonl`/`.ndjson` entscheiden wie bisher allein.
+   Für `.json` UND alle anderen/fehlenden Endungen: erstes Nicht-Leerzeichen `<` → XML (außer bei
+   `.json`); sonst JSON parsen; klappt es → JSON; scheitert es → JSONL-Versuch.
+2. **JSONL-Schwellen** (`JSONL_MIN_VALID_LINES = 2`, `JSONL_MIN_VALID_RATIO = 0.8`, in
+   `packages/core/src/format/detect-format.ts`): mindestens 2 gültige nicht-leere Zeilen UND
+   mindestens 80 % der nicht-leeren Zeilen gültig. Die 80 % lassen eine halb geschriebene letzte
+   Zeile eines wachsenden Logs (und vereinzelte Müllzeilen) durch, halten aber eingerücktes JSON mit
+   Syntaxfehler (fast nur Fragmentzeilen) als JSON-Fehler. Gilt auch für `.json`.
+3. Erkannt als JSONL → schreibgeschützt wie bisher, einmalige Info-Meldung (Statusmeldung) beim
+   Öffnen über `openPath` (Dialog, Drag&Drop, „Öffnen mit“, Zuletzt geöffnet); die Sitzungs-
+   wiederherstellung öffnet still (die JSONL-Leiste zeigt „schreibgeschützt“ ohnehin). Nicht erkannt
+   → die ursprüngliche JSON-Fehlermeldung.
+4. **Neuladen** erkennt neu (gleiche Funktion); ändert sich das Format, wird es wie bei einer
+   Konvertierung ausgetauscht. „Neu aus Zwischenablage“ (`formatOfContent`) und „Speichern unter“
+   (`formatOfExtension`) bleiben unverändert; eine erkannte `.log` speichert nicht.
+5. Kein Doppel-Parse im Normalfall: der JSON-Parse liefert das Ergebnis; JSONL nur im Fehlerfall.
+6. **Öffnen-Dialog:** Filter um `log`, `txt` erweitert, zweiter Filter „All files“ (`*`). Filternamen
+   sind (wie bisher) nicht übersetzt.

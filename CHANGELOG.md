@@ -22,6 +22,9 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ### Hinzugefügt
 
+- Das Format wird beim Öffnen am Inhalt erkannt: XML, JSON, sonst JSONL (mindestens 2 gültige
+  Zeilen und 80 % der Zeilen). Eine `mongod.log` öffnet damit schreibgeschützt als JSONL, mit
+  Hinweis. Der Öffnen-Dialog bietet zusätzlich `.log`, `.txt` und „All files“ an.
 - Einstellung „Beim Speichern formatieren (Pretty-Print)“ (Standard aus): Speichern schreibt die
   ganze Datei mit der eingestellten Einrückung, auch ohne inhaltliche Änderung.
 - Befehl „Dokument formatieren“ (Bearbeiten-Menü, `Strg+Alt+F`): formatiert das Dokument einmalig,

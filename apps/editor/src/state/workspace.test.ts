@@ -651,6 +651,51 @@ describe("JSONL (nur ansehen)", () => {
   });
 });
 
+describe("Format am Inhalt erkennen (JSONL als Ausweichweg)", () => {
+  const MONGO = '{"t":{"$date":"2026-01-01"},"c":"NETWORK","msg":"a"}\n{"t":{"$date":"2026-01-02"},"c":"ACCESS","msg":"b"}\n';
+
+  it("öffnet mongod.log als JSONL, meldet es, speichert nicht", async () => {
+    const host = new InMemoryHost({ "/mongod.log": MONGO });
+    const workspace = new Workspace(host);
+    const result = await workspace.openFile("/mongod.log");
+    expect(result.sniffedJsonl).toBe(true);
+    const doc = active(workspace).doc;
+    expect(doc.format).toBe("jsonl");
+    expect(doc.document.root.children).toHaveLength(2);
+    await workspace.saveFile("/mongod.log");
+    expect(host.writes).toEqual([]);
+  });
+
+  it("echtes JSON und .jsonl melden nichts", async () => {
+    const host = new InMemoryHost({ "/a.json": '{"a":1}', "/b.jsonl": MONGO, "/c.txt": "<x/>" });
+    const workspace = new Workspace(host);
+    expect((await workspace.openFile("/a.json")).sniffedJsonl).toBe(false);
+    expect((await workspace.openFile("/b.jsonl")).sniffedJsonl).toBe(false);
+    await workspace.openFile("/c.txt");
+    expect(active(workspace).doc.format).toBe("xml");
+  });
+
+  it("Neuladen bleibt JSONL und erkennt Formatwechsel neu", async () => {
+    const host = new InMemoryHost({ "/mongod.log": MONGO });
+    const workspace = new Workspace(host);
+    await workspace.openFile("/mongod.log");
+    host.files.set("/mongod.log", MONGO + '{"c":"X"}\n');
+    await workspace.reloadFile("/mongod.log", null, []);
+    expect(active(workspace).doc.format).toBe("jsonl");
+    expect(active(workspace).doc.document.root.children).toHaveLength(3);
+    host.files.set("/mongod.log", '{"a":1}');
+    await workspace.reloadFile("/mongod.log", null, []);
+    expect(active(workspace).doc.format).toBe("json");
+  });
+
+  it("kaputtes JSON liefert die JSON-Fehlermeldung, nicht JSONL", async () => {
+    const host = new InMemoryHost({ "/b.json": '{\n  "a": 1\n  "b": 2\n}\n' });
+    const workspace = new Workspace(host);
+    await expect(workspace.openFile("/b.json")).rejects.toThrow(/position/);
+    expect(workspace.getSnapshot().docs).toHaveLength(0);
+  });
+});
+
 describe("Einrückung (erkannt aus der Datei, sonst Einstellung)", () => {
   const FOUR = `<?xml version="1.0" encoding="UTF-8"?>
 <catalog>

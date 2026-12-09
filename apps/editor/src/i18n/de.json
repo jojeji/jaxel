@@ -222,6 +222,7 @@
   "shortcut.zoom": "Schriftgröße",
   "shortcut.mouseWheel": "Mausrad",
   "jsonl.readOnly": "Schreibgeschützt (JSONL)",
+  "jsonl.detected": "Als JSONL erkannt (eine JSON-Zeile pro Datensatz) – schreibgeschützt",
   "jsonl.invalidLine": "Zeile {line}: ungültiges JSON",
   "jsonl.invalidOne": "{n} fehlerhafte Zeile",
   "jsonl.invalidMany": "{n} fehlerhafte Zeilen",

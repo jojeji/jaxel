@@ -964,14 +964,16 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
    * as an unhandled rejection. Resolves to whether it opened, so a queue of several paths keeps
    * going past a failing one. */
   async function openPath(path: string): Promise<boolean> {
+    let sniffedJsonl = false;
     try {
-      await openFile(path);
+      ({ sniffedJsonl } = await openFile(path));
     } catch (err) {
       setError(t("open.failed").replace("{name}", fileNameOf(path)).replace("{error}", toErrorMessage(err)));
       return false;
     }
     rememberLastDir(path);
     addRecentFile(path, settings.recentFilesLimit);
+    if (sniffedJsonl) setStatus(t("jsonl.detected"));
     return true;
   }
 

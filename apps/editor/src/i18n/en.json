@@ -222,6 +222,7 @@
   "shortcut.zoom": "Font size",
   "shortcut.mouseWheel": "Wheel",
   "jsonl.readOnly": "Read-only (JSONL)",
+  "jsonl.detected": "Detected as JSONL (one JSON record per line) – read-only",
   "jsonl.invalidLine": "Line {line}: invalid JSON",
   "jsonl.invalidOne": "{n} invalid line",
   "jsonl.invalidMany": "{n} invalid lines",

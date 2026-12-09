@@ -131,6 +131,7 @@ const FILES: Record<string, string> = {
   "/fake/mongod.log.jsonl": MONGO_JSONL,
   "/fake/sauber.ndjson": CLEAN_JSONL,
   "/fake/GROSS.JSONL": CLEAN_JSONL,
+  "/fake/mongod.log": CLEAN_JSONL,
   "/fake/sample.xml": SAMPLE_XML,
   "/fake/source.ext": SAMPLE_XML,
   "/fake/kommentare.xml": COMMENTED_XML,
@@ -3526,6 +3527,12 @@ describe("JSONL (nur ansehen)", () => {
     cleanup();
     await openJsonl("/fake/GROSS.JSONL");
     expect(recordRows()).toHaveLength(2);
+  });
+
+  it("erkennt mongod.log am Inhalt als JSONL und zeigt einmalig die Info", async () => {
+    await openJsonl("/fake/mongod.log");
+    expect(recordRows()).toHaveLength(2);
+    expect(screen.getByText("Als JSONL erkannt (eine JSON-Zeile pro Datensatz) – schreibgeschützt")).toBeInTheDocument();
   });
 
   it("zeigt einen Hinweis zu fehlerhaften Zeilen und springt per Knopf zur ersten", async () => {

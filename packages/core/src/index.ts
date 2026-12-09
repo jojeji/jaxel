@@ -76,6 +76,8 @@ export type { SourceLineQuery } from "./format/source-line.js";
 export { sourceLineOf } from "./format/source-line.js";
 export { parseJson } from "./format/json-import.js";
 export { parseJsonl } from "./format/jsonl-import.js";
+export type { DetectedDocument } from "./format/detect-format.js";
+export { detectAndParseDocument, JSONL_MIN_VALID_LINES, JSONL_MIN_VALID_RATIO } from "./format/detect-format.js";
 export type { JsonExportDoc } from "./format/json-export.js";
 export type { JsonFrame } from "./format/json-export.js";
 export { jsonFrameOf, serializeJson, serializeJsonMinimal } from "./format/json-export.js";

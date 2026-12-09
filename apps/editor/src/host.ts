@@ -90,7 +90,12 @@ function createTauriHost(): JaxelHost {
       const result = await open({
         multiple: false,
         defaultPath: defaultPath ?? undefined,
-        filters: [{ name: "XML/JSON/JSONL/EXT", extensions: ["xml", "json", "jsonl", "ndjson", "ext"] }],
+        // The format is detected from the content, so logs/text files are offered too, and a
+        // second "all files" entry covers every other name. (Filter names are not translated.)
+        filters: [
+          { name: "XML/JSON/JSONL/EXT/LOG/TXT", extensions: ["xml", "json", "jsonl", "ndjson", "ext", "log", "txt"] },
+          { name: "All files", extensions: ["*"] },
+        ],
       });
       return typeof result === "string" ? result : null;
     },

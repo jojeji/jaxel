@@ -2265,3 +2265,19 @@ nach „Format“ + Speichern + Undo schreibt das nächste Speichern die ganze D
 Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`), UI nur über die Vitest-Browsertests
 (Chromium); die 7 Screenshot-Tests (visual) sind vorbestehend rot. `graphify`-Skill nicht
 vorhanden, übersprungen.
+
+## 2026-12-09 — Format am Inhalt erkennen, JSONL als Ausweichweg
+Was: `detectAndParseDocument` (`packages/core/src/format/detect-format.ts`, React-frei) ersetzt
+`detectFormat` in `workspace.ts`: Endung `.xml`/`.jsonl`/`.ndjson` entscheidet, sonst XML bei `<`
+(nicht für `.json`), sonst JSON, bei JSON-Fehler JSONL-Versuch (≥ 2 gültige Zeilen und ≥ 80 %),
+sonst der ursprüngliche JSON-Fehler. `Workspace.openFile` liefert `{ sniffedJsonl }`; `openPath`
+in App.tsx zeigt dann die Statusmeldung `jsonl.detected` (DE/EN). `reloadFile` erkennt neu und
+tauscht bei Formatwechsel über `swapDocument(newFormat)`. Öffnen-Dialog: `log`, `txt` + Filter
+„All files“. Tests: Core `detect-format.test.ts` (9), Workspace-Tests (4: mongod.log, Neuladen,
+Fehler, keine Meldung bei echtem JSON/.jsonl), App-Test (Info sichtbar).
+Warum: PO-Entscheidung, siehe entscheidungen.md „2026-12-09 — Grilling: Format am Inhalt erkennen“.
+Bewusste Vereinfachungen: Meldung nur über `openPath` (nicht bei Sitzungswiederherstellung/
+Initialdokument); Filternamen im Dialog nicht übersetzt; ein BOM im bereits dekodierten Text
+(Host entfernt ihn normalerweise) bricht den JSON-Parser wie vorher, JSONL toleriert ihn.
+Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`), der „All files“-Filter im nativen
+Dialog nicht von Hand gesehen; VS-Code-Modus-Dialog (Extension-Seite) nicht angepasst.

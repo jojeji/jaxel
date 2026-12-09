@@ -146,7 +146,16 @@ dekodierten Inhalt weiterhin temporär und öffnet ihn mit dem Standardprogramm 
 
 Dateien mit der Endung `.jsonl` oder `.ndjson` (egal ob groß oder klein geschrieben) öffnet Jaxel
 als **JSON Lines**: ein JSON-Wert pro Zeile, wie ihn MongoDB seit Version 4.4 im Log schreibt.
-Es gibt keine Inhaltserkennung — eine Logdatei mit anderer Endung öffnet wie bisher.
+
+**Erkennung am Inhalt:** Auch Dateien mit anderem Namen (`mongod.log`, `.txt`, ohne Endung — und
+selbst `.json`) öffnet Jaxel richtig. Reihenfolge: `.xml` ist XML; sonst beginnt der Inhalt mit `<`
+(nicht bei `.json`) → XML; sonst wird er als JSON gelesen. Nur wenn das scheitert, versucht Jaxel
+JSONL — und nimmt es an, wenn mindestens 2 nicht-leere Zeilen gültiges JSON sind und mindestens
+80 % aller nicht-leeren Zeilen (so geht ein Log mit halb geschriebener letzter Zeile durch). Dann
+erscheint einmalig die Meldung „Als JSONL erkannt (eine JSON-Zeile pro Datensatz) –
+schreibgeschützt“. Andernfalls zeigt Jaxel die normale JSON-Fehlermeldung. Das gilt für alle Wege
+(Öffnen, Ziehen, „Öffnen mit“, Zuletzt geöffnet, Sitzung, Neuladen); der Öffnen-Dialog bietet
+zusätzlich `.log`/`.txt` und „All files“ an.
 
 - **Darstellung:** Wie ein JSON-Array auf oberster Ebene — unter der Wurzel `$root` steht ein
   Eintrag `$root` je Datensatz (Zeile). Pfade lauten daher `$root[3].attr.durationMillis`.
