@@ -11,6 +11,8 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-10
+
 ### Behoben
 
 - Die Kindanzahl „(3)“ einer Zeile mit langen, umbrechenden Attributen (z. B. XRechnung-Wurzel mit
