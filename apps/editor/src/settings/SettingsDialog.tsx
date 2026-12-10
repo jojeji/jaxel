@@ -129,6 +129,14 @@ export function SettingsDialog({ settings, onChange, onClose }: SettingsDialogPr
             {t("settings.showTreeChangeMarkers")}
           </label>
           <label>
+            <input
+              type="checkbox"
+              checked={settings.showTreeLineNumbers}
+              onChange={(event) => onChange({ showTreeLineNumbers: event.target.checked })}
+            />
+            {t("settings.showTreeLineNumbers")}
+          </label>
+          <label>
             <input type="checkbox" checked={settings.showAttributesPanel}
               onChange={(event) => onChange({ showAttributesPanel: event.target.checked })} />
             {t("settings.showAttributesPanel")}

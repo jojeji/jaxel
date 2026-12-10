@@ -210,6 +210,18 @@ zwischen Baum und Quelltext um; jeder Tab merkt sich seine Ansicht, bis Jaxel be
 - **Rechtsklick** öffnet das Kontextmenü mit allen Knoten-Aktionen (Pfade kopieren, Kind
   anlegen, Duplizieren, Kopieren/Einfügen, Löschen). Rechtsklick auf einen bereits ausgewählten
   Knoten behält eine Mehrfachauswahl; Rechtsklick auf einen anderen Knoten wählt nur diesen aus.
+- **Kindanzahl und Einzug**: Die Zahl der Kindknoten steht in Klammern direkt hinter dem Namen
+  und wird nie umgebrochen, egal wie lang die Attribute daneben sind. Der Einzug je Ebene
+  entspricht der Einstellung „Einrückung“ (Leerzeichen-Anzahl; Tabulator = 4) in Zeichenbreiten der
+  Editor-Schrift und wächst mit `Strg`+Mausrad mit. Maßgeblich ist immer die Einstellung, nicht
+  die in der Datei erkannte Einrückung.
+- **Zeilennummern im Baum** (Standard aus): Einstellungen → „Baum“ → „Zeilennummern im Baum
+  anzeigen“ oder Menü „Ansicht“ → „Zeilennummern im Baum“. Links erscheint eine Spalte mit der
+  Zeile, in der der Knoten in der Datei beginnt (wie in der Quelltextansicht; bei JSONL die
+  Dateizeile des Datensatzes, Leer- und defekte Zeilen mitgezählt). Neue oder geänderte Knoten
+  — und alle Knoten darüber — zeigen keine Nummer, bis die Datei gespeichert ist; die
+  synthetische JSON-Wurzel `$root` trägt die Zeile ihres Wertes, die JSONL-Wurzel keine. Ein per
+  Drag&Drop verschobener, sonst unveränderter Knoten behält bis zum Speichern seine alte Zeile.
 - **Pfeiltasten**: `↑`/`↓` bewegen die Auswahl, `→` klappt auf bzw. springt ins erste Kind,
   `←` klappt zu bzw. springt zum Elternknoten. `Shift`+`↑`/`↓` erweitert die Auswahl Zeile für
   Zeile (und schrumpft sie wieder, wenn man die Richtung wechselt); `↑`/`↓` ohne `Shift` hebt
@@ -392,12 +404,12 @@ ausgegraut. Attribute sind keine Baumknoten und werden nicht einzeln kopiert.
 Zahnrad-Button in der Toolbar oder Menü „Extras" → „Einstellungen": **Theme** (Hell ist
 Standard, dazu sechs weitere: Dunkel, Nordlicht, Tanne, Terrakotta, Kobalt, Kontrast — jeweils
 EIN Akzentton, kontrastgeprüft), **Sprache** (Deutsch/Englisch), Such-Filter-Verhalten, **Baum**
-(Änderungsmarker im Baum, siehe oben, Standard aus), **externe Änderungen** (automatisches
+(Änderungsmarker im Baum, siehe oben, Standard aus; Zeilennummern im Baum, Standard aus), **externe Änderungen** (automatisches
 Neuladen ein-/ausschalten), **Schriftgröße im Editor** (10–20 px), die **Anzahl zuletzt geöffneter
 Dateien** (0–50, Standard 8; 0 leert und verbirgt die Liste) und ob das **Attribute-Panel**
 angezeigt wird. Unter „Speichern“ stellt **Einrückung** (1–8 Leerzeichen oder Tabulator, Standard
 2 Leerzeichen) die Einrückung für neue Dokumente, die XML↔JSON-Konvertierung, XML-Dateien ohne
-erkennbare Einrückung und das Formatieren ein. **Hat eine Datei erkennbar eine eigene Einrückung
+erkennbare Einrückung und das Formatieren ein; sie bestimmt außerdem den Einzug der Baumansicht. **Hat eine Datei erkennbar eine eigene Einrückung
 (z. B. 4 Leerzeichen oder Tabs), hat diese beim normalen Speichern Vorrang**; minifiziertes JSON
 bleibt kompakt. Unveränderte Teile einer Datei werden nie umformatiert. **„Beim Speichern
 formatieren (Pretty-Print)“** (Standard aus) ändert das: Dann wird beim Speichern immer die ganze

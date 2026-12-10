@@ -946,6 +946,27 @@ kbd {
   border-radius: 0;
   min-height: 22px;
   align-items: flex-start;
+  /* The tree's ONE indentation rule: a level is `--tree-indent-chars` (the "Einrückung" setting,
+     set on .tree-view) characters of the editor font wide, so it scales with Ctrl+wheel; the
+     gutter of the line numbers, when shown, sits in front. Drop indicator and padding read this. */
+  --indent: calc(var(--tree-gutter-width, 0px) + var(--tree-indent-chars, 2) * 1ch * var(--depth, 0));
+  padding-left: var(--indent);
+}
+
+/* Zeilennummern im Baum (Einstellung, Standard aus): schmale rechtsbündige Spalte ganz links. */
+.tree-row__line-number {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: var(--tree-gutter-width, 0px);
+  padding-right: 8px;
+  line-height: 18px;
+  text-align: right;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  pointer-events: none;
 }
 
 .tree-row:hover {
@@ -994,6 +1015,13 @@ kbd {
 .tree-row__name {
   color: var(--accent);
   font-weight: 500;
+}
+
+/* Kindanzahl direkt hinter dem Namen: nie gequetscht, nie umgebrochen. */
+.tree-row__count {
+  flex: none;
+  white-space: nowrap;
+  color: var(--text-1);
 }
 
 .tree-row__attrs {

@@ -1276,3 +1276,32 @@ Endung JSONL auslöste. Entschieden (PO):
 5. Kein Doppel-Parse im Normalfall: der JSON-Parse liefert das Ergebnis; JSONL nur im Fehlerfall.
 6. **Öffnen-Dialog:** Filter um `log`, `txt` erweitert, zweiter Filter „All files“ (`*`). Filternamen
    sind (wie bisher) nicht übersetzt.
+
+## 2026-12-10 — Grilling: Baum-Einzug, Kindanzahl, Zeilennummern im Baum
+
+Kundenfeedback (Marcel) zu 0.13.0, vom PO entschieden. Ergänzt „Lesbarkeit und ausblendbares
+Attribute-Panel“ (2026-09-01) und „Einrückung einstellbar“ (2026-12-08, dort: „die visuelle
+Einrückung im Baum (px) ist unabhängig“ — das gilt ab jetzt nicht mehr).
+
+1. **Kindanzahl hinter dem Namen, nie umgebrochen:** Die Zahl „(n)“ ist ein eigenes Element
+   (`.tree-row__count`, `flex: none; white-space: nowrap`) direkt hinter dem Namen, vor den
+   Attributen — in Baumzeilen und Tombstones. Vorher teilte sie sich als Vorschau-Text den Rest der
+   Zeile mit den Attributen und wurde bei langen Attributen auf ein Zeichen gequetscht. Wert- und
+   Kommentar-Vorschau bleiben unverändert (umbrechend, max. 4 Zeilen).
+2. **Baum-Einzug = Einrückungs-Einstellung:** Eine Ebene = `indent` (1–8 Zeichen, Tabulator = 4) in
+   Zeichenbreiten (`ch`) der Editor-Schrift, daher mit Strg+Mausrad skaliert. Es zählt immer die
+   Einstellung, nie die aus der Datei erkannte Einrückung. Eine Quelle: CSS-Variable
+   `--tree-indent-chars` am Baum-Container; `.tree-row` rechnet daraus `--indent` (Zeilen-Padding,
+   Drop-Indikator). Die Twisty-Spalte behält ihre feste Breite (14 px).
+3. **Zeilennummern im Baum:** Einstellung (Standard aus, persistiert) plus Schalter im Menü
+   „Ansicht“. Die Nummer ist die 1-basierte Dateizeile, in der der Knoten beginnt (Bedeutung wie in
+   der Quelltextansicht). XML/JSON: aus `byteRange` und einer Tabelle der Zeilenanfänge
+   (einmal je Quelltext, Binärsuche je sichtbarer Zeile; `packages/core/src/format/line-index.ts`).
+   Knoten ohne gültigen `byteRange` (neu/geändert samt Vorfahren) zeigen keine Nummer bis zum
+   Speichern (Save-Epoche frischt die Bereiche auf). JSON: Zeile des Werts (bei Properties meist
+   die des Schlüssels); die synthetische Wurzel `$root` trägt die Zeile ihres Werts. JSONL (ohne
+   `byteRange`): Dateizeile des Datensatzes inkl. Leer- und defekter Zeilen, alle Knoten darunter
+   dieselbe Zeile, die synthetische Wurzel leer. Ein Klick auf die Nummer tut nichts. Die
+   Gutter-Breite folgt der Ziffernzahl der Dateizeilen.
+4. **Bewusst nicht gebaut:** keine Option „einzeilig mit Scrollbalken“; die Umbruch-Logik der
+   Attribute/Werte (max. 4 Zeilen) bleibt unverändert.

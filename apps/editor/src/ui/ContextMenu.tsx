@@ -7,6 +7,8 @@ export interface ContextMenuEntry {
   /** Hover explanation — used to say WHY an entry is greyed out, so a disabled action is not
    * just silently dead (e.g. "Auskommentieren" on a node that already contains a comment). */
   title?: string;
+  /** A switch entry (View menu): `true`/`false` shows its state with a check mark. */
+  checked?: boolean;
   onClick: () => void;
 }
 

@@ -2281,3 +2281,31 @@ Initialdokument); Filternamen im Dialog nicht übersetzt; ein BOM im bereits dek
 (Host entfernt ihn normalerweise) bricht den JSON-Parser wie vorher, JSONL toleriert ihn.
 Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`), der „All files“-Filter im nativen
 Dialog nicht von Hand gesehen; VS-Code-Modus-Dialog (Extension-Seite) nicht angepasst.
+
+## 2026-12-10 — Kundenfeedback 0.13.0: Kindanzahl, Baum-Einzug, Zeilennummern im Baum
+Was: (1) Kindanzahl als eigenes Element `.tree-row__count` hinter dem Namen (`TreeView.tsx`, auch
+Tombstone), `nowrap`/`flex: none`. (2) Baum-Einzug aus der Einstellung `indent`
+(`indentChars()` in `settings-store.ts`, Tab = 4) als `--tree-indent-chars` am `.tree-view`;
+`styles.css` rechnet `--indent` = Gutter + `chars * 1ch * --depth` (Padding + Drop-Indikator), die
+festen `depth * 16` px sind weg; Hinweistext der Einstellung DE/EN ergänzt. (3) Einstellung
+`showTreeLineNumbers` (Standard aus; Dialog „Baum“, Menü „Ansicht“ mit Häkchen — `checked` in
+`ContextMenuEntry`/`MenuBar`, Action `toggleTreeLineNumbers`). Kernlogik React-frei in
+`packages/core/src/format/line-index.ts` (`createTreeLineLookup`, Zeilenanfangs-Tabelle in Bytes
+passend zu `byteRange`, Binärsuche; JSONL über die Datensatzzeilen).
+Tests: Core `line-index.test.ts` (14: XML, JSON, JSONL, CRLF, Mehrbyte, BOM, fehlender
+`byteRange`); Editor `TreeView.test.tsx` (+9: Zähler einzeilig bei 260/360/520 px, Reihenfolge,
+Einzug 2/5, Skalierung mit Schrift, Twisty 14 px, Drop-Indikator, Gutter) und `App.test.tsx` (+8:
+Einzug 2/5/Tab, Menü-Schalter, Einstellungsdialog, XML/JSON/JSONL-Nummern, Gutter-Breite, neue
+Knoten ohne Nummer bis Speichern). Zwei bestehende Tests rechnen jetzt mit dem berechneten statt
+dem Inline-Padding.
+Warum: Kundenfeedback Marcel, PO-Entscheidung, siehe entscheidungen.md „2026-12-10 — Grilling:
+Baum-Einzug, Kindanzahl, Zeilennummern im Baum“.
+Bewusste Vereinfachungen/Annahmen: JSON-Property-Zeile = Zeile des Werts (`byteRange` ist die
+Wertspanne; weicht vom Schlüssel nur bei Umbruch zwischen `"key":` und Wert ab). Ein per Drag&Drop
+verschobener, sonst unveränderter Knoten behält bis zum Speichern seine alte Zeile (sein
+`byteRange` bleibt gültig, weil die Datei ihn so kopiert). Knoten innerhalb eines auskommentierten
+Teilbaums haben keine Nummer. Zeilen werden an `\n` gezählt (wie die Quelltextansicht).
+Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`), nur Vitest-Browsertests (Chromium)
+und ein Screenshot der Zeile; die 7 visual-Tests sind vorbestehend rot, die Themenfarben des
+Gutters (`--text-2`) nicht je Theme angesehen (gleiche Variable wie die Quelltext-Zeilennummern);
+`graphify`-Skill nicht ausgeführt.
