@@ -80,7 +80,8 @@ export function MenuBar({ menus, brand, trailing }: MenuBarProps): React.ReactEl
                   <button
                     key={item.label}
                     type="button"
-                    role="menuitem"
+                    role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+                    aria-checked={item.checked}
                     className="context-menu__entry"
                     disabled={item.disabled}
                     onClick={() => {
@@ -88,7 +89,10 @@ export function MenuBar({ menus, brand, trailing }: MenuBarProps): React.ReactEl
                       item.onClick();
                     }}
                   >
-                    <span>{item.label}</span>
+                    <span>
+                      {item.checked !== undefined && <span aria-hidden="true">{item.checked ? "✓ " : "\u2003"}</span>}
+                      {item.label}
+                    </span>
                     {item.shortcut && <kbd>{item.shortcut}</kbd>}
                   </button>
                 );

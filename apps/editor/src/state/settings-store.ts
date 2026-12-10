@@ -22,6 +22,13 @@ export function normalizeIndent(value: unknown): IndentSetting {
     : INDENT_DEFAULT;
 }
 
+/** Width of one tree level in characters of the editor font: the setting's width, a tab counts 4
+ * (docs/entscheidungen.md "2026-12-10 — Grilling: Baum-Einzug, Kindanzahl, Zeilennummern im Baum"). */
+export const TAB_INDENT_CHARS = 4;
+export function indentChars(setting: IndentSetting): number {
+  return setting === "tab" ? TAB_INDENT_CHARS : setting;
+}
+
 /** The indentation unit text the setting stands for. */
 export function indentString(setting: IndentSetting): string {
   return setting === "tab" ? "\t" : " ".repeat(setting);
@@ -62,6 +69,8 @@ export interface Settings {
    * mit `indent`, egal wie sie vorher aussah. Standard aus = das Format der Datei bleibt erhalten
    * (docs/entscheidungen.md "Format erhalten, Pretty-Print als Option und Befehl"). */
   prettyPrintOnSave: boolean;
+  /** Baum: schmale Spalte mit der Dateizeile, in der der Knoten beginnt. Standard aus. */
+  showTreeLineNumbers: boolean;
 }
 
 export const EDITOR_FONT_SIZE_MIN = 10;
@@ -89,6 +98,7 @@ const DEFAULTS: Settings = {
   recentFilesLimit: RECENT_FILES_LIMIT_DEFAULT,
   indent: INDENT_DEFAULT,
   prettyPrintOnSave: false,
+  showTreeLineNumbers: false,
 };
 
 function load(): Settings {

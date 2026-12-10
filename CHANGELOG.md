@@ -11,6 +11,23 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+### Behoben
+
+- Die Kindanzahl „(3)“ einer Zeile mit langen, umbrechenden Attributen (z. B. XRechnung-Wurzel mit
+  mehreren `xmlns:*`) wurde Zeichen für Zeichen umgebrochen. Sie steht jetzt direkt hinter dem
+  Namen und bleibt immer einzeilig.
+
+### Geändert
+
+- Der Baum-Einzug folgt der Einstellung „Einrückung“ (1–8 Zeichen, Tabulator = 4) in
+  Zeichenbreiten der Editor-Schrift statt fest 16 px; er skaliert mit der Schriftgröße.
+
+### Hinzugefügt
+
+- Einstellung „Zeilennummern im Baum anzeigen“ (Standard aus, auch im Menü „Ansicht“): Spalte mit
+  der Dateizeile, in der der Knoten beginnt (XML, JSON, JSONL). Neue/geänderte Knoten zeigen
+  bis zum Speichern keine Nummer.
+
 ## [0.13.0] - 2026-12-09
 
 ### Geändert

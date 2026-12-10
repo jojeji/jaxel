@@ -3,6 +3,7 @@ import {
   computeChanges,
   computePaths,
   createReplaceAllCommand,
+  createTreeLineLookup,
   decodeBase64,
   findAll,
   findAncestorChain,
@@ -56,7 +57,7 @@ import {
   tabKey,
   type OpenDocumentState,
 } from "./state/workspace.js";
-import { EDITOR_FONT_SIZE_DEFAULT, indentString, useSettings, zoomEditorFontSize } from "./state/settings-store.js";
+import { EDITOR_FONT_SIZE_DEFAULT, indentChars, indentString, useSettings, zoomEditorFontSize } from "./state/settings-store.js";
 import {
   getLastDir,
   rememberLastDir,
@@ -571,6 +572,16 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     return computeChanges(trueRoot, activeDoc.changeBaseline);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- revision invalidates after mutations
   }, [settings.showTreeChangeMarkers, trueRoot, activeDoc, revision]);
+
+  /** Line numbers of the tree (setting, default off): one index of the line starts per source text,
+   * built only while the gutter is shown. Rows read the nodes' byteRanges live, so a node changed
+   * since the last save simply has none until the save re-syncs them. */
+  const sourceTextForLines = activeDoc?.sourceText;
+  const lineFormat = activeDoc?.format;
+  const treeLineNumbers = useMemo(() => {
+    if (!settings.showTreeLineNumbers || !trueRoot || sourceTextForLines === undefined || !lineFormat) return null;
+    return createTreeLineLookup(lineFormat, sourceTextForLines, trueRoot);
+  }, [settings.showTreeLineNumbers, trueRoot, sourceTextForLines, lineFormat]);
 
   /**
    * The one selected row — null when nothing OR more than one node is selected. Every
@@ -1378,6 +1389,9 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
       case "toggleAttributesPanel":
         setSettings({ showAttributesPanel: !settings.showAttributesPanel });
         break;
+      case "toggleTreeLineNumbers":
+        setSettings({ showTreeLineNumbers: !settings.showTreeLineNumbers });
+        break;
       case "toggleFullscreen":
         void host.toggleFullscreen().catch((err) => setError(toErrorMessage(err)));
         break;
@@ -1916,6 +1930,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
           actionProps("collapseAll"),
           "separator",
           actionProps("toggleSourceView"),
+          { ...actionProps("toggleTreeLineNumbers"), checked: settings.showTreeLineNumbers },
           actionProps("search"),
           ...(embedded ? [] : (["separator", actionProps("toggleFullscreen")] as MenuBarEntry[])),
         ],
@@ -2107,6 +2122,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
                   revealNodeId={revealNodeId}
                   changes={changes}
                   readOnly={readOnly}
+                  indentChars={indentChars(settings.indent)}
+                  lineNumbers={treeLineNumbers}
                 />
                 {changes?.truncated && <div className="tree-changes-hint">{t("tree.changesTruncated")}</div>}
                 </>

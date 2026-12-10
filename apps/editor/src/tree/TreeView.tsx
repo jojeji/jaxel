@@ -1,5 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { isInsideComment, looksLikeBase64, type ChangeSet, type DropPosition, type Tombstone } from "@jaxel/core";
+import {
+  isInsideComment,
+  looksLikeBase64,
+  type ChangeSet,
+  type DropPosition,
+  type Tombstone,
+  type TreeLineLookup,
+} from "@jaxel/core";
 import { useI18n } from "../i18n/index.js";
 import { withTombstones, type DisplayRow, type TreeRow } from "./flatten.js";
 import { computeDropAllowed, positionFromRatio } from "./dnd.js";
@@ -84,7 +91,17 @@ interface TreeViewProps {
   changes?: ChangeSet | null;
   /** A view-only document (JSONL): no inline editing, no drag&drop. */
   readOnly?: boolean;
+  /** Width of one tree level in characters of the editor font (the "Einrückung" setting; a tab
+   * counts 4). The ONE source of the tree's indentation: it is set as `--tree-indent-chars` on the
+   * container, and every indent calculation in styles.css (row padding, drop indicator) reads it. */
+  indentChars?: number;
+  /** Line-number gutter (docs/entscheidungen.md "2026-12-10 — Grilling: Baum-Einzug, Kindanzahl,
+   * Zeilennummern im Baum"): the file line a row's node starts on, `null` for a node without a
+   * position in the file text. Absent: no gutter. */
+  lineNumbers?: TreeLineLookup | null;
 }
+
+const DEFAULT_INDENT_CHARS = 2;
 
 /**
  * Virtualized tree: only rows within the scrolled viewport (plus a small overscan) are
@@ -107,6 +124,8 @@ export function TreeView({
   revealNodeId,
   changes = null,
   readOnly = false,
+  indentChars = DEFAULT_INDENT_CHARS,
+  lineNumbers = null,
 }: TreeViewProps): React.ReactElement {
   const displayRows = useMemo(() => withTombstones(rows, changes), [rows, changes]);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -237,10 +256,18 @@ export function TreeView({
     onMoveNode(source, row, target.position);
   }
 
+  // One source for the indentation (and the gutter width): CSS variables on the container, read by
+  // the `.tree-row` rules. `ch` there is the editor font's, so both follow Ctrl+wheel zoom.
+  const treeStyle = {
+    "--tree-indent-chars": indentChars,
+    ...(lineNumbers ? { "--tree-gutter-width": `calc(${String(lineNumbers.lineCount).length}ch + 14px)` } : {}),
+  } as React.CSSProperties;
+
   return (
     <div
       ref={containerRef}
       className="tree-view"
+      style={treeStyle}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
     >
       <div
@@ -298,6 +325,7 @@ export function TreeView({
               onContextMenu={(x, y) => onRowContextMenu(row, x, y)}
               onDecodeBase64={() => onDecodeBase64(row)}
               readOnly={readOnly}
+              lineNumber={lineNumbers ? (lineNumbers.lineOf(row) ?? "") : null}
               onDragStart={(event) => {
                 event.dataTransfer.setData("text/plain", row.node.name);
                 event.dataTransfer.effectAllowed = "move";
@@ -340,6 +368,8 @@ interface TreeRowViewProps {
   onContextMenu: (x: number, y: number) => void;
   onDecodeBase64: () => void;
   readOnly: boolean;
+  /** Gutter content: the line number, "" for a node without a file position, `null` = no gutter. */
+  lineNumber: number | "" | null;
   onDragStart: (event: React.DragEvent) => void;
   onDragOver: (event: React.DragEvent) => void;
   onDrop: (event: React.DragEvent) => void;
@@ -364,6 +394,7 @@ function TreeRowView({
   onContextMenu,
   onDecodeBase64,
   readOnly,
+  lineNumber,
   onDragStart,
   onDragOver,
   onDrop,
@@ -383,11 +414,10 @@ function TreeRowView({
   const invalidLine = node.invalidLine;
   // A commented-out subtree shows its markup, not a child count: the count would describe the
   // parsed view, which is not what the file contains.
-  const preview = isCommentRow
-    ? (node.value ?? "").trim()
-    : hasChildren
-      ? `(${node.children.length})`
-      : (node.value ?? "");
+  const preview = isCommentRow ? (node.value ?? "").trim() : hasChildren ? "" : (node.value ?? "");
+  // The child count is its own element right behind the name — never squeezed or wrapped, however
+  // long the attributes or values next to it are.
+  const childCount = !isCommentRow && hasChildren ? `(${node.children.length})` : "";
   const attributesPreview = node.attributes
     .map((attribute) => `${attribute.name}="${attribute.value}"`)
     .join(" ");
@@ -428,7 +458,7 @@ function TreeRowView({
         isCommentRow ? " tree-row--comment" : ""
       }${insideComment ? " tree-row--in-comment" : ""}${invalidLine ? " tree-row--invalid" : ""}${dropClass}`}
       title={invalidLine?.message}
-      style={{ top, paddingLeft: depth * 16, "--indent": `${depth * 16}px` } as React.CSSProperties}
+      style={{ top, "--depth": depth } as React.CSSProperties}
       onClick={handleRowClick}
       onDoubleClick={(event) => {
         if (event.target !== event.currentTarget || hasChildren || isCommentRow || locked || node.value) return;
@@ -447,6 +477,12 @@ function TreeRowView({
       onDrop={onDrop}
       onDragEnd={onDragEnd}
     >
+      {lineNumber !== null && (
+        <span className="tree-row__line-number" aria-hidden="true">
+          {lineNumber}
+        </span>
+      )}
+
       <span
         className="tree-row__twisty"
         onClick={(event) => {
@@ -503,6 +539,8 @@ function TreeRowView({
         </span>
       )}
 
+      {childCount !== "" && <span className="tree-row__count">{childCount}</span>}
+
       {node.attributes.length > 0 && (
         <span className="tree-row__attrs" title={attributesPreview}>
           {attributesPreview}
@@ -522,7 +560,6 @@ function TreeRowView({
             className="tree-row__preview"
             title={preview}
             onDoubleClick={(event) => {
-              if (hasChildren && !isCommentRow) return; // only leaf values are directly editable
               if (locked) return; // read-only, see the name handler above
               event.stopPropagation();
               onSelect("none"); // editing acts on this one node — collapse any multi-selection
@@ -556,16 +593,16 @@ function TreeRowView({
  * normal undo). See CONTEXT.md "Tombstone". */
 function TombstoneRowView({ tombstone, depth, top, height }: { tombstone: Tombstone; depth: number; top: number; height: number }): React.ReactElement {
   const { t } = useI18n();
-  const preview = tombstone.childCount > 0 ? `(${tombstone.childCount})` : "";
+  const childCount = tombstone.childCount > 0 ? `(${tombstone.childCount})` : "";
   return (
     <div
       className="tree-row tree-row--tombstone"
-      style={{ top, height, paddingLeft: depth * 16, "--indent": `${depth * 16}px` } as React.CSSProperties}
+      style={{ top, height, "--depth": depth } as React.CSSProperties}
       title={t("tree.tombstone.title")}
     >
       <span className="tree-row__twisty" />
       <span className="tree-row__name">{tombstone.name}</span>
-      {preview !== "" && <span className="tree-row__preview">{preview}</span>}
+      {childCount !== "" && <span className="tree-row__count">{childCount}</span>}
     </div>
   );
 }

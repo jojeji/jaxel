@@ -36,6 +36,7 @@ export type AppActionId =
   | "search"
   | "toggleSourceView"
   | "toggleAttributesPanel"
+  | "toggleTreeLineNumbers"
   | "toggleFullscreen"
   | "settings";
 
@@ -141,6 +142,8 @@ export const ACTIONS: Record<AppActionId, ActionSpec> = {
     shortcut: (k) => `${k.ctrl}+Alt+A`,
     enabled: always,
   },
+  // Treeless source view has its own line numbers, so the toggle only makes sense with the tree.
+  toggleTreeLineNumbers: { labelKey: "menuBar.treeLineNumbers", enabled: treeShown },
   // Real full screen belongs to the standalone window; VS Code owns its own.
   toggleFullscreen: { labelKey: "menuBar.fullscreen", shortcut: () => "F11", enabled: (c) => !c.embedded },
   settings: { labelKey: "toolbar.settings", enabled: always },

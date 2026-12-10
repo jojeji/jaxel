@@ -233,6 +233,21 @@ async function openSampleFile(path = "/fake/sample.xml") {
   return user;
 }
 
+/** Eingerückter Zeilenanfang einer Baumzeile in px (berechnet — der Einzug kommt aus CSS-Variablen). */
+function indentPx(row: HTMLElement): number {
+  return parseFloat(getComputedStyle(row).paddingLeft);
+}
+
+/** Breite von 1ch in der Schrift der Baumzeile. */
+function chPx(row: HTMLElement): number {
+  const probe = document.createElement("span");
+  probe.style.cssText = "display:inline-block;width:1ch;position:absolute;visibility:hidden";
+  row.appendChild(probe);
+  const width = probe.getBoundingClientRect().width;
+  probe.remove();
+  return width;
+}
+
 /** Value text now appears in both the tree row and the right-side editor when its node is
  * selected; these helpers explicitly target the tree representation. */
 function queryTreeText(text: string): HTMLElement | null {
@@ -607,7 +622,7 @@ describe("Knoten einfuegen/loeschen/duplizieren", () => {
 
     const extraRow = screen.getByText("extra", { selector: ".tree-row__name" }).closest(".tree-row") as HTMLElement;
     const nameRow = screen.getByText("name", { selector: ".tree-row__name" }).closest(".tree-row") as HTMLElement;
-    expect(extraRow.style.paddingLeft).toBe(nameRow.style.paddingLeft); // gleiche Ebene wie "name"/"city"
+    expect(indentPx(extraRow)).toBe(indentPx(nameRow)); // gleiche Ebene wie "name"/"city"
   });
 
   it("Strg+Shift+Plus fügt bei einem Nicht-Wurzel-Knoten ein Kind eine Ebene tiefer ein", async () => {
@@ -621,7 +636,7 @@ describe("Knoten einfuegen/loeschen/duplizieren", () => {
 
     const extraRow = screen.getByText("extra", { selector: ".tree-row__name" }).closest(".tree-row") as HTMLElement;
     const personRow = screen.getAllByText("person", { selector: ".tree-row__name" })[0]!.closest(".tree-row") as HTMLElement;
-    expect(parseInt(extraRow.style.paddingLeft, 10)).toBe(parseInt(personRow.style.paddingLeft, 10) + 16);
+    expect(indentPx(extraRow)).toBeCloseTo(indentPx(personRow) + 2 * chPx(personRow), 0); // Standard: 2 Zeichen je Ebene
   });
 
   it("Strg+Shift+Plus tut bei einem Knoten mit Text nichts (der Text ginge beim Speichern verloren)", async () => {
@@ -3820,5 +3835,131 @@ describe("Format erhalten, Pretty-Print und „Dokument formatieren“", () => {
     await screen.findByText("minifiziert.json", { selector: ".tab__label" });
     await user.keyboard("{Control>}u{/Control}");
     await waitFor(() => expect(document.querySelector(".source-view")?.textContent).toContain('"name": "Anna"'));
+  });
+});
+
+describe("Baum: Einzug folgt der Einrückungs-Einstellung, Zeilennummern", () => {
+  const rowOf = (name: string, nth = 0): HTMLElement =>
+    screen.getAllByText(name, { selector: ".tree-row__name" })[nth]!.closest(".tree-row") as HTMLElement;
+  /** Die Zeilennummer einer Baumzeile ("" = keine). */
+  const numberOf = (row: HTMLElement): string | null => row.querySelector(".tree-row__line-number")?.textContent ?? null;
+  const withSettings = (settings: Record<string, unknown>): void =>
+    localStorage.setItem("jaxel.settings", JSON.stringify(settings));
+
+  it("Einzug je Ebene: 2 Zeichen (Standard), 5 Zeichen, Tabulator = 4", async () => {
+    for (const [indent, chars] of [[undefined, 2], [5, 5], ["tab", 4]] as const) {
+      localStorage.clear();
+      localStorage.setItem("jaxel.locale", "de");
+      if (indent !== undefined) withSettings({ indent });
+      const user = await openSampleFile();
+      await user.click(screen.getAllByText("person")[0]!); // aufklappen
+      const person = rowOf("person");
+      const name = rowOf("name");
+      expect(indentPx(name) - indentPx(person), `indent ${String(indent)}`).toBeCloseTo(chars * chPx(person), 0);
+      cleanup();
+    }
+  });
+
+  it("Zeilennummern sind standardmäßig aus; der Ansicht-Menüeintrag schaltet sie um und merkt sich das", async () => {
+    const user = await openSampleFile();
+    expect(document.querySelector(".tree-row__line-number")).toBeNull();
+
+    await user.click(screen.getByRole("menuitem", { name: "Ansicht" }));
+    const entry = screen.getByRole("menuitemcheckbox", { name: /Zeilennummern im Baum/ });
+    expect(entry).toHaveAttribute("aria-checked", "false");
+    await user.click(entry);
+    expect(document.querySelector(".tree-row__line-number")).not.toBeNull();
+    expect(JSON.parse(localStorage.getItem("jaxel.settings")!)).toMatchObject({ showTreeLineNumbers: true });
+
+    await user.click(screen.getByRole("menuitem", { name: "Ansicht" }));
+    expect(screen.getByRole("menuitemcheckbox", { name: /Zeilennummern im Baum/ })).toHaveAttribute("aria-checked", "true");
+    await user.click(screen.getByRole("menuitemcheckbox", { name: /Zeilennummern im Baum/ }));
+    expect(document.querySelector(".tree-row__line-number")).toBeNull();
+  });
+
+  it("Einstellungsdialog: Schalter 'Zeilennummern im Baum anzeigen'", async () => {
+    const user = await openSampleFile();
+    await clickMenuItem(user, "Extras", "Einstellungen");
+    await user.click(screen.getByRole("checkbox", { name: "Zeilennummern im Baum anzeigen" }));
+    expect(document.querySelector(".tree-row__line-number")).not.toBeNull();
+  });
+
+  it("XML: Dateizeile, in der der Knoten beginnt", async () => {
+    withSettings({ showTreeLineNumbers: true });
+    const user = await openSampleFile();
+    await user.click(screen.getAllByText("person")[0]!);
+    expect(numberOf(rowOf("catalog"))).toBe("2");
+    expect(numberOf(rowOf("person", 0))).toBe("3");
+    expect(numberOf(rowOf("name", 0))).toBe("4");
+    expect(numberOf(rowOf("city", 0))).toBe("5");
+    expect(numberOf(rowOf("person", 1))).toBe("7");
+  });
+
+  it("JSON: Zeile des Werts; die synthetische Wurzel $root trägt die Zeile ihres Werts", async () => {
+    withSettings({ showTreeLineNumbers: true });
+    vi.mocked(open).mockResolvedValueOnce("/fake/eigenwillig.json");
+    renderApp();
+    await userEvent.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+    await screen.findByText("$root", { selector: ".tree-row__name" });
+    expect(numberOf(rowOf("$root"))).toBe("1");
+    await userEvent.click(rowOf("$root"));
+    expect(numberOf(rowOf("name"))).toBe("2");
+    expect(numberOf(rowOf("tags", 0))).toBe("3");
+    cleanup();
+    const user = await openSampleFile("/fake/sample.json");
+    await user.click(screen.getByText("catalog"));
+    expect(numberOf(rowOf("catalog"))).toBe("2");
+    await user.click(screen.getByText("person"));
+    expect(numberOf(rowOf("person"))).toBe("3");
+  });
+
+  it("JSONL: Dateizeile des Datensatzes inkl. Leer- und Fehlerzeilen, Wurzel ohne Nummer", async () => {
+    withSettings({ showTreeLineNumbers: true });
+    vi.mocked(open).mockResolvedValueOnce("/fake/mongod.log.jsonl");
+    const user = userEvent.setup();
+    renderApp();
+    await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+    await screen.findByText("Schreibgeschützt (JSONL)");
+    const numbers = Array.from(document.querySelectorAll<HTMLElement>(".tree-row")).map((row) => numberOf(row));
+    // Wurzel (leer), Datensätze in Zeile 1 und 2, defekte Zeile 3, Datensatz nach der Leerzeile in Zeile 5
+    expect(numbers).toEqual(["", "1", "2", "3", "5"]);
+  });
+
+  it("Gutter wird mit der Ziffernzahl breiter", async () => {
+    withSettings({ showTreeLineNumbers: true });
+    await openSampleFile(); // 11 Zeilen: 2 Ziffern
+    const row = rowOf("catalog");
+    const width = row.querySelector<HTMLElement>(".tree-row__line-number")!.getBoundingClientRect().width;
+    expect(width).toBeCloseTo(2 * chPx(row) + 14, 0);
+  });
+
+  it("neue Knoten und ihre Vorfahren zeigen keine Nummer bis zum Speichern; unveränderte behalten sie", async () => {
+    withSettings({ showTreeLineNumbers: true });
+    const user = await openSampleFile();
+    await user.click(screen.getAllByText("person")[0]!);
+    await user.click(screen.getByText("Anna"));
+    fireEvent.keyDown(window, { key: "+", ctrlKey: true });
+    const input = screen.getByDisplayValue("node");
+    await user.clear(input);
+    await user.type(input, "extra");
+    await user.keyboard("{Enter}");
+
+    expect(numberOf(rowOf("extra"))).toBe(""); // neu: keine Position in der Datei
+    expect(numberOf(rowOf("person", 0))).toBe(""); // Vorfahre einer Änderung: Bytebereich entfernt
+    expect(numberOf(rowOf("catalog"))).toBe("");
+    expect(numberOf(rowOf("city", 0))).toBe("5"); // unverändert
+    expect(numberOf(rowOf("person", 1))).toBe("7");
+
+    vi.mocked(invoke).mockImplementation(async (cmd: unknown) => {
+      if (cmd === "take_pending_open_paths") return [];
+      if (cmd === "write_text_file") return { mtimeMs: 2000, size: 100 };
+      throw new Error(`unerwarteter invoke-Aufruf: ${String(cmd)}`);
+    });
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    await waitFor(() => expect(numberOf(rowOf("extra"))).toMatch(/^\d+$/));
+    // Nach dem Speichern sind alle Bereiche wieder frisch: extra liegt direkt hinter name (Zeile 5).
+    expect(numberOf(rowOf("extra"))).toBe("5");
+    expect(numberOf(rowOf("city", 0))).toBe("6");
+    expect(numberOf(rowOf("catalog"))).toBe("2");
   });
 });
