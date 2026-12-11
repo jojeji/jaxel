@@ -401,26 +401,36 @@ ausgegraut. Attribute sind keine Baumknoten und werden nicht einzeln kopiert.
 
 ## Einstellungen
 
-Zahnrad-Button in der Toolbar oder Menü „Extras" → „Einstellungen": **Theme** (Hell ist
-Standard, dazu sechs weitere: Dunkel, Nordlicht, Tanne, Terrakotta, Kobalt, Kontrast — jeweils
-EIN Akzentton, kontrastgeprüft), **Sprache** (Deutsch/Englisch), Such-Filter-Verhalten, **Baum**
-(Änderungsmarker im Baum, siehe oben, Standard aus; Zeilennummern im Baum, Standard aus), **externe Änderungen** (automatisches
-Neuladen ein-/ausschalten), **Schriftgröße im Editor** (10–20 px), die **Anzahl zuletzt geöffneter
-Dateien** (0–50, Standard 8; 0 leert und verbirgt die Liste) und ob das **Attribute-Panel**
-angezeigt wird. Unter „Speichern“ stellt **Einrückung** (1–8 Leerzeichen oder Tabulator, Standard
-2 Leerzeichen) die Einrückung für neue Dokumente, die XML↔JSON-Konvertierung, XML-Dateien ohne
-erkennbare Einrückung und das Formatieren ein; sie bestimmt außerdem den Einzug der Baumansicht. **Hat eine Datei erkennbar eine eigene Einrückung
-(z. B. 4 Leerzeichen oder Tabs), hat diese beim normalen Speichern Vorrang**; minifiziertes JSON
-bleibt kompakt. Unveränderte Teile einer Datei werden nie umformatiert. **„Beim Speichern
-formatieren (Pretty-Print)“** (Standard aus) ändert das: Dann wird beim Speichern immer die ganze
-Datei mit der eingestellten Einrückung neu geschrieben — auch ohne inhaltliche Änderung und auch
-wenn sie vorher schon formatiert war; die Quelltextansicht zeigt dann die formatierte Fassung. Unter „Programmstart“ startet **„Fenster maximiert starten“** (Standard aus) das
-Fenster maximiert, die Taskleiste bleibt sichtbar. Das Fenster erscheint dabei kurz in
-Normalgröße, bis die Oberfläche geladen ist. Lange Werte und Attribute umbrechen im Baum bis zu vier Zeilen; der vollständige
-Text ist per Tooltip erreichbar; beim Bearbeiten öffnet sich für Werte ebenfalls ein vierzeiliges
-Eingabefeld mit automatischem Umbruch. Außerdem kann das Attribute-Panel über die Toolbar oder mit
-`Strg+Alt+A` ein- und ausgeblendet werden. Der Fenster-Modus („eigene Fenster pro Dokument" ist
-angekündigt, aber noch nicht verfügbar).
+Zahnrad-Button in der Toolbar oder Menü „Extras" → „Einstellungen". Der Dialog hat oben eine feste
+Kopfzeile (Titel und Schließen-X), links eine Kategorie-Liste und rechts die Optionen der gewählten
+Kategorie; nur der Inhalt scrollt. Er ist nie größer als das Fenster und lässt sich auch im kleinsten
+Fenster (800 × 500) vollständig bedienen; in sehr schmalen Fenstern wird die Kategorie-Liste zu einer
+Tab-Leiste oben. Änderungen wirken sofort (kein Speichern/Abbrechen). `Esc`, das X oder ein Klick
+neben den Dialog schließen ihn; die Kategorien lassen sich mit den Pfeiltasten wechseln.
+
+- **Darstellung:** **Theme** als Kacheln mit Farbvorschau (Hell ist Standard, dazu sechs weitere:
+  Dunkel, Nordlicht, Tanne, Terrakotta, Kobalt, Kontrast — jeweils EIN Akzentton, kontrastgeprüft),
+  **Sprache** (Deutsch/Englisch), **Editor-Schriftgröße** (10–20 px, Regler mit „Zurücksetzen“).
+- **Baum:** Änderungsmarker (Standard aus, siehe oben), Zeilennummern im Baum (Standard aus),
+  Attribute-Panel anzeigen (auch per Toolbar oder `Strg+Alt+A`).
+- **Speichern:** **Einrückung** (1–8 Leerzeichen oder Tabulator, Standard 2 Leerzeichen) für neue
+  Dokumente, die XML↔JSON-Konvertierung, XML-Dateien ohne erkennbare Einrückung und das Formatieren;
+  sie bestimmt außerdem den Einzug der Baumansicht. **Hat eine Datei erkennbar eine eigene
+  Einrückung (z. B. 4 Leerzeichen oder Tabs), hat diese beim normalen Speichern Vorrang**;
+  minifiziertes JSON bleibt kompakt. Unveränderte Teile einer Datei werden nie umformatiert.
+  **„Beim Speichern formatieren (Pretty-Print)“** (Standard aus) ändert das: Dann wird beim Speichern
+  immer die ganze Datei mit der eingestellten Einrückung neu geschrieben — auch ohne inhaltliche
+  Änderung; die Quelltextansicht zeigt dann die formatierte Fassung.
+- **Suche:** Filter zeigt auch den Unterbaum der Treffer; Namespace-Präfixe in der Trefferliste.
+- **Dateien & Start:** **Automatisch neu laden** bei externer Änderung (nur ohne eigene
+  ungespeicherte Änderungen), **Fenster maximiert starten** (Standard aus; die Taskleiste bleibt
+  sichtbar, das Fenster erscheint kurz in Normalgröße), **Sitzung wiederherstellen**, **Anzahl zuletzt
+  geöffneter Dateien** (0–50, Standard 8; 0 leert und verbirgt die Liste) und „Mehrere Dokumente“
+  (Tabs; „eigene Fenster pro Dokument“ ist angekündigt, aber noch nicht verfügbar).
+
+Lange Werte und Attribute umbrechen im Baum bis zu vier Zeilen; der vollständige Text ist per Tooltip
+erreichbar; beim Bearbeiten öffnet sich für Werte ebenfalls ein vierzeiliges Eingabefeld mit
+automatischem Umbruch.
 
 ## Über Jaxel
 
