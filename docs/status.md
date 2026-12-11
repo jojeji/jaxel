@@ -2317,6 +2317,7 @@ Vorschau (`data-theme-preview`, in `styles.css` an die Theme-Selektoren gehängt
 Segmented Control, Schalter, Schriftgrößen-Regler mit Wertanzeige und „Zurücksetzen“-Link. Escape,
 Overlay-Klick und X schließen; Fokus-Falle, Fokus rein/zurück (Muster ReloadDialog). i18n (DE/EN):
 neue Kurzbeschreibungen, `settings.indentHint` entfällt. Schmal (< 672 px) = Tab-Leiste.
+Nachtrag: Der Schleier hinter Dialogen (`.settings-overlay`) kommt jetzt aus der Theme-Variable `--overlay-scrim` (hell/Terrakotta 0.35, alle dunklen Themes 0.6), damit sich der Dialog in dunklen Themes besser abhebt.
 Teil B: Alle anderen Dialoge nutzen `.settings-dialog`; dort `max-width/max-height: calc(100% − 32px)` +
 `overflow: auto` ergänzt und `.close-dialog__files` (max. 30vh, scrollt), `.context-menu`/`.menu-bar__dropdown` mit
 `max-height` + Scroll (vorsorglich; bei 800×500 passten sie knapp: Bearbeiten-Menü 485 von 500 px).

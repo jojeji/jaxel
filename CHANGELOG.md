@@ -17,6 +17,8 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
   (Darstellung, Baum, Speichern, Suche, Dateien & Start), scrollbarer Inhalt rechts; Theme-Kacheln mit
   Farbvorschau, Schalter statt Häkchen, kürzere Beschreibungen. Er passt jetzt auch in das kleinste
   Fenster (800 × 500); bei sehr schmalen Fenstern wird die Kategorie-Liste zur Tab-Leiste.
+- In den dunklen Themes ist der Schleier hinter Dialogen dunkler, sodass sich der Einstellungsdialog
+  besser vom Hintergrund abhebt.
 
 ### Behoben
 

@@ -33,6 +33,7 @@
   --danger: #b3392b;
   --danger-dim: #f7e5e2;
   --shadow: 0 2px 8px rgb(0 0 0 / 0.05);
+  --overlay-scrim: rgb(0 0 0 / 0.35); /* Schleier hinter modalen Dialogen */
   --font: 13px/1.45 'Halvar', system-ui, 'Segoe UI', 'Helvetica Neue', sans-serif;
   --mono: 12px/1.5 'Cascadia Code', 'JetBrains Mono', 'Consolas', ui-monospace, monospace;
 }
@@ -56,6 +57,7 @@
   --danger: #e06c5b;
   --danger-dim: #45211c;
   --shadow: 0 2px 10px rgb(0 0 0 / 0.35);
+  --overlay-scrim: rgb(0 0 0 / 0.6);
 }
 
 /* Nordlicht — neutrales Graphit-Dunkel (KEIN Teal-Einschlag wie "Dunkel"), blasses
@@ -79,6 +81,7 @@
   --danger: #e0685a;
   --danger-dim: #3a2019;
   --shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+  --overlay-scrim: rgb(0 0 0 / 0.6);
 }
 
 /* Tanne — Tannen-Dunkel (grünlich-schwarz), warmer Bernstein-Akzent. */
@@ -101,6 +104,7 @@
   --danger: #d9695a;
   --danger-dim: #3a1f19;
   --shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+  --overlay-scrim: rgb(0 0 0 / 0.6);
 }
 
 /* Terrakotta — kühles, helles Schiefergrau statt Warmpapier, Rost/Terrakotta als Akzent
@@ -146,6 +150,7 @@
   --danger: #e0685a;
   --danger-dim: #3a201c;
   --shadow: 0 2px 10px rgb(0 0 0 / 0.4);
+  --overlay-scrim: rgb(0 0 0 / 0.6);
 }
 
 /* Kontrast — hochkontrastiges Off-Black/Off-White, EIN gesättigter Mint-Akzent
@@ -169,6 +174,7 @@
   --danger: #ff5470;
   --danger-dim: #3a1620;
   --shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+  --overlay-scrim: rgb(0 0 0 / 0.6);
 }
 
 * {
@@ -1615,7 +1621,7 @@ kbd {
 .settings-overlay {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 0.35);
+  background: var(--overlay-scrim);
   display: flex;
   align-items: center;
   justify-content: center;
