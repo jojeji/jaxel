@@ -895,6 +895,7 @@ describe("Suchen und Ersetzen (Panel unten)", () => {
   it("Strg+F übergeht keinen modalen Dialog", async () => {
     const user = await openSampleFile();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Dateien & Start" }));
     const setting = screen.getByRole("checkbox", { name: /Automatisch neu laden/ });
     setting.focus();
 
@@ -1313,6 +1314,7 @@ describe("Suchen und Ersetzen (Panel unten)", () => {
     expect(screen.getByText("(1)", { selector: ".search-panel__result-text" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Suche" }));
     await user.click(screen.getByRole("checkbox", { name: "Namespace-Präfixe in der Trefferliste anzeigen" }));
     await user.click(screen.getByRole("button", { name: "Schließen" }));
 
@@ -1823,6 +1825,7 @@ describe("Einstellungen", () => {
     const user = userEvent.setup();
     renderApp();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Speichern" }));
     const select = screen.getByRole("combobox", { name: "Einrückung" }) as HTMLSelectElement;
     expect(select.value).toBe("2");
     expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
@@ -1842,6 +1845,7 @@ describe("Einstellungen", () => {
     const user = userEvent.setup();
     renderApp();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Speichern" }));
     expect((screen.getByRole("combobox", { name: "Einrückung" }) as HTMLSelectElement).value).toBe("2");
   });
 
@@ -1868,6 +1872,7 @@ describe("Einstellungen", () => {
     const user = userEvent.setup();
     renderApp();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Dateien & Start" }));
     const windowsOption = screen.getByRole("radio", { name: /Als eigene Fenster/ });
     expect(windowsOption).toBeDisabled();
   });
@@ -1876,6 +1881,7 @@ describe("Einstellungen", () => {
     const user = userEvent.setup();
     renderApp();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Suche" }));
     await user.click(screen.getByRole("checkbox", { name: /Unterbaum/ }));
     expect(JSON.parse(localStorage.getItem("jaxel.settings")!)).toMatchObject({
       filterIncludesSubtree: true,
@@ -1887,6 +1893,7 @@ describe("Einstellungen", () => {
     const user = userEvent.setup();
     renderApp();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Dateien & Start" }));
     const limit = screen.getByRole("spinbutton", { name: /Anzahl zuletzt geöffneter Dateien/ });
     await user.clear(limit);
     await user.type(limit, "0");
@@ -1899,6 +1906,7 @@ describe("Einstellungen", () => {
 describe("Baum-Änderungsmarker (Settings: default aus)", () => {
   async function enableChangeMarkers(user: ReturnType<typeof userEvent.setup>): Promise<void> {
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Baum" }));
     await user.click(screen.getByRole("checkbox", { name: /Geänderte, neue und gelöschte Knoten/ }));
     await user.click(screen.getByRole("button", { name: "Schließen" }));
   }
@@ -2604,6 +2612,7 @@ describe("Externe Dateiänderungen (Reload bei Fenster-Fokus)", () => {
   it("automatisches Neuladen (Einstellung an) laedt ohne Dialog neu, wenn nichts Eigenes ungespeichert ist", async () => {
     const user = await openSampleFile();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Dateien & Start" }));
     await user.click(screen.getByRole("checkbox", { name: /Automatisch neu laden/ }));
     await user.click(screen.getByRole("button", { name: "Schließen" }));
 
@@ -2623,6 +2632,7 @@ describe("Externe Dateiänderungen (Reload bei Fenster-Fokus)", () => {
   it("bei ungespeicherten Änderungen erscheint der Dialog IMMER, auch mit aktivierter Automatik", async () => {
     const user = await openSampleFile();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Dateien & Start" }));
     await user.click(screen.getByRole("checkbox", { name: /Automatisch neu laden/ }));
     await user.click(screen.getByRole("button", { name: "Schließen" }));
 
@@ -2644,6 +2654,7 @@ describe("Externe Dateiänderungen (Reload bei Fenster-Fokus)", () => {
   it("prüft den Dirty-Stand nach der asynchronen Dateiprüfung erneut", async () => {
     const user = await openSampleFile();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Dateien & Start" }));
     await user.click(screen.getByRole("checkbox", { name: /Automatisch neu laden/ }));
     await user.click(screen.getByRole("button", { name: "Schließen" }));
 
@@ -2670,6 +2681,7 @@ describe("Externe Dateiänderungen (Reload bei Fenster-Fokus)", () => {
   it("bricht Auto-Reload ab, wenn das Dokument während des Einlesens dirty wird", async () => {
     const user = await openSampleFile();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Dateien & Start" }));
     await user.click(screen.getByRole("checkbox", { name: /Automatisch neu laden/ }));
     await user.click(screen.getByRole("button", { name: "Schließen" }));
 
@@ -2702,6 +2714,7 @@ describe("Externe Dateiänderungen (Reload bei Fenster-Fokus)", () => {
     await screen.findByText("inventory");
     await user.click(screen.getByText("sample.xml", { selector: ".tab__label" }));
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Dateien & Start" }));
     await user.click(screen.getByRole("checkbox", { name: /Automatisch neu laden/ }));
     await user.click(screen.getByRole("button", { name: "Schließen" }));
 
@@ -3673,6 +3686,7 @@ describe("JSONL (nur ansehen)", () => {
   it("lädt ein wachsendes Log bei externer Änderung neu (Automatik an: still)", async () => {
     const user = await openJsonl("/fake/sauber.ndjson");
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Dateien & Start" }));
     await user.click(screen.getByRole("checkbox", { name: /Automatisch neu laden/ }));
     await user.click(screen.getByRole("button", { name: "Schließen" }));
     expect(recordRows()).toHaveLength(2);
@@ -3747,9 +3761,10 @@ describe("Format erhalten, Pretty-Print und „Dokument formatieren“", () => {
     const user = userEvent.setup();
     renderApp();
     await user.click(screen.getByRole("button", { name: "Einstellungen" }));
+    await user.click(screen.getByRole("tab", { name: "Speichern" }));
     const box = screen.getByRole("checkbox", { name: "Beim Speichern formatieren (Pretty-Print)" });
     expect(box).not.toBeChecked();
-    expect(screen.getByText(/Die Datei wird so gespeichert, wie sie geöffnet wurde/)).toBeInTheDocument();
+    expect(screen.getByText(/Die Datei bleibt, wie sie war/)).toBeInTheDocument();
     await user.click(box);
     expect(box).toBeChecked();
     expect(JSON.parse(localStorage.getItem("jaxel.settings")!)).toMatchObject({ prettyPrintOnSave: true });
@@ -3880,6 +3895,7 @@ describe("Baum: Einzug folgt der Einrückungs-Einstellung, Zeilennummern", () =>
   it("Einstellungsdialog: Schalter 'Zeilennummern im Baum anzeigen'", async () => {
     const user = await openSampleFile();
     await clickMenuItem(user, "Extras", "Einstellungen");
+    await user.click(screen.getByRole("tab", { name: "Baum" }));
     await user.click(screen.getByRole("checkbox", { name: "Zeilennummern im Baum anzeigen" }));
     expect(document.querySelector(".tree-row__line-number")).not.toBeNull();
   });

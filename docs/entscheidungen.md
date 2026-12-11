@@ -1305,3 +1305,27 @@ Einrückung im Baum (px) ist unabhängig“ — das gilt ab jetzt nicht mehr).
    Gutter-Breite folgt der Ziffernzahl der Dateizeilen.
 4. **Bewusst nicht gebaut:** keine Option „einzeilig mit Scrollbalken“; die Umbruch-Logik der
    Attribute/Werte (max. 4 Zeilen) bleibt unverändert.
+
+## 2026-12-11 — Grilling: Einstellungsdialog neu (Kategorien, passt in kleine Fenster)
+
+Anlass: Kundenfeedback Marcel + PO — der Dialog war durch neue Optionen höher als das Fenster
+(oben/unten abgeschnitten, Schließen nicht erreichbar) und wirkte altbacken.
+
+1. **Aufbau:** feste Kopfzeile (Titel, Schließen-X), links Kategorie-Navigation (Phosphor-Icons),
+   rechts der scrollbare Inhalt einer Kategorie. Größe `min(760px, 100vw − 32px)` ×
+   `min(560px, 100vh − 32px)`, nie größer als das Fenster (Mindestfenster 800 × 500). Unter ca. 672 px
+   Viewportbreite (≈ 640 px Dialogbreite) wird die Navigation zur horizontalen Tab-Leiste.
+2. **Kategorien:** Darstellung (Theme, Sprache, Editor-Schriftgröße), Baum (Änderungsmarker,
+   Zeilennummern, Attribute-Panel), Speichern (Einrückung, Pretty-Print), Suche (Filter-Unterbaum,
+   Namespaces), Dateien & Start (Auto-Reload, maximiert starten, Sitzung, Zahl zuletzt geöffneter
+   Dateien, „Mehrere Dokumente“ mit der deaktivierten Fenster-Option). Keine neuen Optionen.
+3. **Bedienelemente:** Schalter bleiben technisch `<input type="checkbox">` (kein `role="switch"`,
+   damit Rollen-/Label-Abfragen und bestehende Tests gelten); Theme als Radio-Kacheln, Sprache als
+   Segmented Control (Radios); die Theme-Vorschau nutzt die echten Theme-Variablen über das
+   Attribut `data-theme-preview` (gleiche Regeln wie `:root[data-theme]` in `styles.css`, keine
+   doppelten Farbwerte). Änderungen wirken sofort; kein Speichern/Abbrechen-Modell.
+4. **Neue eigene CSS-Klassen `.sd*`:** `.settings-overlay`/`.settings-dialog` werden von den übrigen
+   Dialogen (About, Konvertieren, Reload, …) weitergenutzt und bleiben unverändert in ihrer Rolle;
+   dort kam nur `max-height`/`overflow: auto` hinzu.
+5. **Zuletzt gewählte Kategorie wird nicht gemerkt** (Dialog öffnet immer bei „Darstellung“):
+   ein Modul-Zustand hätte die Tests gekoppelt, der Nutzen ist klein.

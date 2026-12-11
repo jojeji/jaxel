@@ -2309,3 +2309,25 @@ Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`), nur Vitest-Browser
 und ein Screenshot der Zeile; die 7 visual-Tests sind vorbestehend rot, die Themenfarben des
 Gutters (`--text-2`) nicht je Theme angesehen (gleiche Variable wie die Quelltext-Zeilennummern);
 `graphify`-Skill nicht ausgeführt.
+
+## 2026-12-11 — Einstellungsdialog neu (Kategorien, passt in kleine Fenster)
+Was: `SettingsDialog.tsx` komplett neu: Kopfzeile + Kategorie-Navigation (`role=tablist`, Pfeiltasten/
+Home/End) + scrollender Inhalt; Zeilen mit Titel/Kurzbeschreibung/Steuerelement; Theme-Kacheln mit
+Vorschau (`data-theme-preview`, in `styles.css` an die Theme-Selektoren gehängt), Sprache als
+Segmented Control, Schalter, Schriftgrößen-Regler mit Wertanzeige und „Zurücksetzen“-Link. Escape,
+Overlay-Klick und X schließen; Fokus-Falle, Fokus rein/zurück (Muster ReloadDialog). i18n (DE/EN):
+neue Kurzbeschreibungen, `settings.indentHint` entfällt. Schmal (< 672 px) = Tab-Leiste.
+Teil B: Alle anderen Dialoge nutzen `.settings-dialog`; dort `max-width/max-height: calc(100% − 32px)` +
+`overflow: auto` ergänzt und `.close-dialog__files` (max. 30vh, scrollt), `.context-menu`/`.menu-bar__dropdown` mit
+`max-height` + Scroll (vorsorglich; bei 800×500 passten sie knapp: Bearbeiten-Menü 485 von 500 px).
+Geprüft bei 800×500 (Playwright, gemocktes Tauri): alle fünf Menüs, About, Neues Dokument,
+Kontextmenü der Baumzeile = im Fenster; Konvertieren/Reload/Base64-Vorschau/Toasts/JSONL-Banner nur per
+Code-Durchsicht (kurzer Inhalt bzw. `max-height`/Breitenbegrenzung vorhanden).
+Tests: neue `SettingsDialog.test.tsx` (16: Kategorien/alle Optionen, Pfeiltasten, sofortige Wirkung,
+Theme-Vorschau, Escape/X/Overlay, Fokus-Falle/Rückgabe, 800×500 je Kategorie, 640 px Tab-Leiste,
+Scroll bei 800×300); `App.test.tsx` wechselt vor Optionen zuerst die Kategorie (Tab-Klick), ein Text
+angepasst (Pretty-Print-Hinweis).
+Bewusste Vereinfachungen: Kategorie wird nicht gemerkt; keine Schalter-Rolle `switch`; die
+Reglerspur ist die native Chromium/WebView-Darstellung (`accent-color`).
+Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`), nur Vite + gemocktes Tauri in Playwright;
+die 7 visual-Tests sind vorbestehend rot; `graphify`-Skill nicht ausgeführt.

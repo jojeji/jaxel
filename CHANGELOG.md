@@ -11,6 +11,18 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+### Geändert
+
+- Der Einstellungsdialog ist neu gestaltet: feste Kopfzeile mit Schließen-X, Kategorien links
+  (Darstellung, Baum, Speichern, Suche, Dateien & Start), scrollbarer Inhalt rechts; Theme-Kacheln mit
+  Farbvorschau, Schalter statt Häkchen, kürzere Beschreibungen. Er passt jetzt auch in das kleinste
+  Fenster (800 × 500); bei sehr schmalen Fenstern wird die Kategorie-Liste zur Tab-Leiste.
+
+### Behoben
+
+- Einstellungsdialog und andere Dialoge wurden in kleinen Fenstern abgeschnitten (Schließen-Button
+  nicht erreichbar); sie sind jetzt höchstens so hoch wie das Fenster und scrollen.
+
 ## [0.14.0] - 2026-12-10
 
 ### Behoben
