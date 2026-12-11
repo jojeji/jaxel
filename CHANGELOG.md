@@ -11,6 +11,8 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-11
+
 ### Geändert
 
 - Der Einstellungsdialog ist neu gestaltet: feste Kopfzeile mit Schließen-X, Kategorien links
