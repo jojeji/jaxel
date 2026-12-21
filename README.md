@@ -167,4 +167,5 @@ ein bereits vorhandener Tag wird nie überschrieben). Ohne Haken baut der Lauf n
 
 ## Lizenz
 
-Für dieses Repository ist noch keine Lizenz festgelegt.
+Jaxel steht unter der [MIT-Lizenz](LICENSE): Nutzung, Änderung und Weitergabe sind frei,
+auch kommerziell, solange der Lizenztext mitgeliefert wird. Die Software kommt ohne Gewährleistung.
