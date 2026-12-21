@@ -1,6 +1,7 @@
 {
   "name": "jaxel-workspace",
   "version": "0.15.0",
+  "license": "MIT",
   "private": true,
   "workspaces": [
     "packages/*",

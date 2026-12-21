@@ -2332,3 +2332,12 @@ Bewusste Vereinfachungen: Kategorie wird nicht gemerkt; keine Schalter-Rolle `sw
 Reglerspur ist die native Chromium/WebView-Darstellung (`accent-color`).
 Offen/nicht geprüft: kein echter Tauri-Lauf (`npm run dev`), nur Vite + gemocktes Tauri in Playwright;
 die 7 visual-Tests sind vorbestehend rot; `graphify`-Skill nicht ausgeführt.
+
+## Nachtrag 2026-12-21 — Lizenz festgelegt (MIT)
+
+Auf Entscheidung des PO steht Jaxel unter der MIT-Lizenz (`LICENSE`, Copyright „Joey“). Manifest-
+Felder (`package.json` ×3, `package-lock.json`, `Cargo.toml`) und der README-Abschnitt „Lizenz“
+sind nachgezogen; der offene Punkt aus dem Nachtrag 2026-09-25 ist damit erledigt. Annahme: Als
+Copyright-Name genügt „Joey“ wie in der Git-Historie; der volle Name kann jederzeit ergänzt werden.
+Offen: `Cargo.toml` führt `authors = ["profiforms"]`; das widerspricht der Freizeit-Urheberschaft
+nicht rechtlich, ist aber missverständlich und wurde bewusst nicht ohne Rückfrage geändert.

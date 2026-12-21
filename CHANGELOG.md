@@ -11,6 +11,10 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+### Geändert
+
+- Jaxel steht jetzt unter der MIT-Lizenz (`LICENSE`); vorher war keine Lizenz festgelegt.
+
 ## [0.15.0] - 2026-12-11
 
 ### Geändert

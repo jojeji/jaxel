@@ -1329,3 +1329,18 @@ Anlass: Kundenfeedback Marcel + PO — der Dialog war durch neue Optionen höher
    dort kam nur `max-height`/`overflow: auto` hinzu.
 5. **Zuletzt gewählte Kategorie wird nicht gemerkt** (Dialog öffnet immer bei „Darstellung“):
    ein Modul-Zustand hätte die Tests gekoppelt, der Nutzen ist klein.
+
+## 2026-12-21 — Lizenz: MIT
+
+**Entscheidung (PO):** Jaxel wird Open Source unter der MIT-Lizenz. Copyright-Inhaber ist der PO
+(Joey); Jaxel ist laut PO in seiner Freizeit entstanden. Profi-Forms und jeder andere dürfen es
+frei nutzen, ändern und weitergeben, auch kommerziell.
+
+**Erwogen und verworfen:** Nicht-kommerzielle Lizenz (PolyForm Noncommercial), um fremde Firmen
+auszuschließen; der PO nimmt die freie Nutzung durch andere bewusst in Kauf. Apache-2.0 statt MIT
+brächte nur eine Patentklausel, die für Jaxel praktisch keine Rolle spielt; GPL (Copyleft) war
+nicht gewünscht.
+
+**Folgen:** `LICENSE` im Wurzelverzeichnis; `"license": "MIT"` in allen `package.json` und im
+`package-lock.json`, `license = "MIT"` in `Cargo.toml`. Releases bis einschließlich 0.15.0 wurden
+ohne Lizenz veröffentlicht; ab dem nächsten Release gilt MIT.
