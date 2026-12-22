@@ -33,7 +33,8 @@ export default defineConfig({
           name: "ui",
           include: ["src/**/*.test.tsx"],
           // Referenzbilder haengen am Schriftrendering des jeweiligen Rechners und laufen
-          // deshalb separat (npm run test:visual), nicht im normalen Testlauf.
+          // deshalb separat in festem Container (.github/workflows/visual.yml), nicht im
+          // normalen Testlauf.
           exclude: ["src/**/*.visual.test.tsx"],
           setupFiles: ["./src/test-setup.ts"],
           browser: {
