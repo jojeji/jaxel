@@ -9,6 +9,7 @@ apps/editor/src-tauri/gen/
 
 # Generated browser-test artifacts; visual reference snapshots stay versioned.
 apps/editor/.vitest-attachments/
+apps/editor/.vitest/
 apps/editor/src/__screenshots__/App.test.tsx/
 apps/editor/src/tree/__screenshots__/
 
