@@ -2341,3 +2341,21 @@ sind nachgezogen; der offene Punkt aus dem Nachtrag 2026-09-25 ist damit erledig
 Copyright-Name genügt „Joey“ wie in der Git-Historie; der volle Name kann jederzeit ergänzt werden.
 Offen: `Cargo.toml` führt `authors = ["profiforms"]`; das widerspricht der Freizeit-Urheberschaft
 nicht rechtlich, ist aber missverständlich und wurde bewusst nicht ohne Rückfrage geändert.
+
+## Nachtrag 2026-12-22 — npm-Sicherheitsmeldungen behoben
+
+`npm audit` meldete 13 Funde (1 kritisch, 4 hoch, 8 mittel), alle in Entwicklungswerkzeugen; jetzt 0,
+ohne `overrides`. vite 5 → 8, vitest samt Browser-Paketen 4 → 5, `@vitejs/plugin-react` 4 → 6,
+`@types/node` in `packages/core` 18 → 22 (Peer-Vorgabe von vitest 5). Babel und browserslist sind
+dadurch ganz entfallen. Zwei Testdateien importieren `page` jetzt aus `vitest/browser` (alter Pfad
+entfernt). vitest 5 verlangt Node ≥ 22.12, deshalb `release.yml` und README auf Node 22. Der reine
+Build läuft weiterhin auch mit Node 20 (≥ 20.19).
+
+Geprüft: alle Tests, Typprüfung, `npm ci --ignore-scripts` + Editor-Build, gebaute Oberfläche in
+Chromium mit nachgebautem Tauri- und VS-Code-Host; alter und neuer Build in allen sieben Themes
+pixelgleich. Offen: kein echter Tauri-/Windows-Lauf; `release.yml` mit Node 22 lief noch nicht.
+Die sieben Referenzbilder (`npm run test:visual`) waren vorher schon rot und müssen auf dem
+Entwicklungsrechner neu erzeugt werden: vitest 5 nimmt sie unskaliert auf (420×132 statt 338×107).
+Tauri-Pakete bewusst nicht angehoben (müssen zur Rust-Seite passen, keine Funde). Merge nach `main`
+erst nach Veröffentlichung von vscode-tci 1.46.0 (dessen Pipeline baut den neuesten Jaxel-Stand
+gegen eine feste Prüfsumme).

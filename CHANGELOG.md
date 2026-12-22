@@ -14,6 +14,8 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 ### Geändert
 
 - Jaxel steht jetzt unter der MIT-Lizenz (`LICENSE`); vorher war keine Lizenz festgelegt.
+- Entwicklungswerkzeuge aktualisiert (vite 8, vitest 5, @vitejs/plugin-react 6); `npm audit` meldet
+  keine Sicherheitslücken mehr. Für die Entwicklung ist jetzt Node.js 22 nötig.
 
 ## [0.15.0] - 2026-12-11
 

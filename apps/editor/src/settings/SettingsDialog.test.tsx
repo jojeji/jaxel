@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { page } from "@vitest/browser/context";
+import { page } from "vitest/browser";
 import { I18nProvider } from "../i18n/index.js";
 import { useSettings } from "../state/settings-store.js";
 import { SettingsDialog } from "./SettingsDialog.js";
