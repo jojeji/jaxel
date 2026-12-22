@@ -1356,3 +1356,7 @@ bleiben sie weiterhin außen vor.
 **Neue Referenzbilder:** Bei einer Abweichung hängt der rote Lauf das Artefakt
 „neue-referenzbilder“ an. Ist die Änderung gewollt, werden diese Dateien committet. Wird `playwright`
 angehoben, müssen Tag und Digest des Containers mitgezogen werden.
+
+**Toleranz fast null** (`threshold: 0.01`, `vite.config.ts`): Mit der Standardtoleranz blieb eine
+absichtlich geänderte Hintergrundfarbe (`#1e1e1e` → `#191e24`) unbemerkt; jetzt schlägt genau das
+betroffene Theme an. Möglich ist das nur, weil die Umgebung feststeht.

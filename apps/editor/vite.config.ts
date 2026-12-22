@@ -59,6 +59,15 @@ export default defineConfig({
             // Sonst landen bei jedem Fehlschlag zusaetzliche Bilder neben den Referenzen
             // im selben Ordner — dort soll nur stehen, was auch Referenz ist.
             screenshotFailures: false,
+            // Die Standardtoleranz (0.1) uebersieht kleine Farbaenderungen, etwa #1e1e1e ->
+            // #191e24. Im festen Container (visual.yml) ist sie unnoetig; 0.01 faengt nur
+            // Rundungsrauschen um eine Farbstufe ab.
+            expect: {
+              toMatchScreenshot: {
+                comparatorName: "pixelmatch",
+                comparatorOptions: { threshold: 0.01, allowedMismatchedPixels: 0 },
+              },
+            },
           },
         },
       },
