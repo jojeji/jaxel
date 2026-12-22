@@ -1344,3 +1344,15 @@ nicht gewünscht.
 **Folgen:** `LICENSE` im Wurzelverzeichnis; `"license": "MIT"` in allen `package.json` und im
 `package-lock.json`, `license = "MIT"` in `Cargo.toml`. Releases bis einschließlich 0.15.0 wurden
 ohne Lizenz veröffentlicht; ab dem nächsten Release gilt MIT.
+
+## 2026-12-22 — Bildvergleich je Theme läuft auf GitHub
+
+**Entscheidung (PO):** Der Vergleich mit den Referenzbildern soll von keinem Entwicklungsrechner
+abhängen. Er läuft im Workflow `visual.yml` bei jeder PR und auf `main`, in einem per Tag und Digest
+festgelegten Playwright-Container. Nur diese Umgebung ist maßgeblich; das ersetzt Punkt 3 des früheren
+Eintrags („Referenzbilder laufen getrennt … und nicht in CI“). In `npm test` und im Release-Ablauf
+bleiben sie weiterhin außen vor.
+
+**Neue Referenzbilder:** Bei einer Abweichung hängt der rote Lauf das Artefakt
+„neue-referenzbilder“ an. Ist die Änderung gewollt, werden diese Dateien committet. Wird `playwright`
+angehoben, müssen Tag und Digest des Containers mitgezogen werden.
