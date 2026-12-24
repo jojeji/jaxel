@@ -2359,3 +2359,10 @@ Entwicklungsrechner neu erzeugt werden: vitest 5 nimmt sie unskaliert auf (420×
 Tauri-Pakete bewusst nicht angehoben (müssen zur Rust-Seite passen, keine Funde). Merge nach `main`
 erst nach Veröffentlichung von vscode-tci 1.46.0 (dessen Pipeline baut den neuesten Jaxel-Stand
 gegen eine feste Prüfsumme).
+
+## Nachtrag 2026-12-22 — Bildvergleich auf GitHub
+
+Neuer Workflow `visual.yml` (siehe `docs/entscheidungen.md`). Die sieben Referenzbilder stammen jetzt
+aus dessen Container; der offene Punkt aus dem vorigen Nachtrag ist damit erledigt. Die alten Bilder
+waren vom Juli 2026 und zeigten bei „Hell“ und „Dunkel“ noch die Farben vor dem CI-Theme
+(2026-09-25). Lokal weicht `npm run test:visual` je nach installierten Schriften ab.

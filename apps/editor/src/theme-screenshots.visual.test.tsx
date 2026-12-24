@@ -9,9 +9,9 @@ import type { Theme } from "./state/settings-store.js";
  * Zusammenspiel der Zeilenarten).
  *
  * Läuft NICHT im normalen `npm test`, sondern über `npm run test:visual` (eigenes Projekt in
- * vite.config.ts). Grund: Schriftrendering hängt an den installierten Fonts des Rechners, ein
- * Referenzbild aus der Entwicklungsumgebung würde auf einem CI-Runner zwangsläufig abweichen —
- * das wären rote Builds ohne echten Befund.
+ * vite.config.ts). Grund: Schriftrendering hängt an den installierten Fonts des Rechners.
+ * Maßgeblich ist deshalb nur der Workflow .github/workflows/visual.yml mit seinem festen
+ * Container; dort entstehen auch neue Referenzbilder. Lokal weicht der Vergleich in der Regel ab.
  */
 
 const THEMES: Theme[] = ["light", "dark", "nordlicht", "tanne", "terrakotta", "kobalt", "kontrast"];

@@ -1,0 +1,56 @@
+name: Bildvergleich
+
+# Vergleicht die Baumdarstellung je Theme mit den Referenzbildern unter
+# apps/editor/src/__screenshots__/theme-screenshots.visual.test.tsx/.
+# Maßgeblich ist allein diese Umgebung: Browser und Schriften kommen aus dem fest
+# vorgegebenen Container, das Ergebnis hängt also an keinem Entwicklungsrechner.
+#
+# Rot? Der Lauf hängt zwei Artefakte an: "bildvergleich-abweichung" (Ist- und Differenzbilder)
+# und "neue-referenzbilder". Ist die Änderung gewollt, die Bilder aus
+# "neue-referenzbilder" in den Referenzordner legen und committen.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    name: Referenzbilder je Theme
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      # Muss zur playwright-Version im package-lock.json passen, sonst fehlt der Browser.
+      # Beim Anheben von playwright hier Tag UND Digest mitziehen.
+      image: mcr.microsoft.com/playwright:v1.62.0-noble@sha256:baed2032d533817f3dbe6425de795788430ba345e819a1201337009ba17c9d07
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Bildvergleich
+        id: vergleich
+        run: npm run test:visual --workspace=@jaxel/editor
+      - name: Abweichungen sichern
+        if: failure() && steps.vergleich.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bildvergleich-abweichung
+          path: apps/editor/.vitest/attachments/
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - name: Neue Referenzbilder erzeugen
+        if: failure() && steps.vergleich.outcome == 'failure'
+        run: npm run test:visual --workspace=@jaxel/editor -- --update
+      - name: Neue Referenzbilder sichern
+        if: failure() && steps.vergleich.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: neue-referenzbilder
+          path: apps/editor/src/__screenshots__/theme-screenshots.visual.test.tsx/
