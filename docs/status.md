@@ -2374,3 +2374,12 @@ event-listener. Geprüft: Rust-Tests (24, davon 2 neu), Oberfläche in Chromium 
 Verstöße und pixelgleich, echte Tauri-App unter Linux (Xvfb): Datei öffnen, Base64 öffnen, ändern,
 speichern, Aufräumen beim Start. Offen: Lauf unter echtem Windows (WebView2); `glib` und `tao` haben
 Meldungen („unsound“), die erst mit neueren Tauri-Versionen verschwinden.
+
+## Nachtrag 2026-12-25 — Tauri 2.13
+
+Tauri 2.11.5 → 2.13.1 samt Plugins, CLI und JS-API; Begründungen in `docs/entscheidungen.md`. Die
+Meldungen zu `glib` und `tao` aus der Sicherheitshärtung sind damit erledigt, ebenso `unic-*` und
+`proc-macro-error`. Es bleiben drei Hinweise „nicht mehr gepflegt“ (`zbus_names`, `zvariant`,
+`zvariant_derive`, nur Linux). Geprüft: alle Tests, Typecheck, echte Tauri-App unter Linux (Xvfb) mit
+Öffnen, Base64, Ändern, Speichern, Einstellungen. Offen: Lauf unter echtem Windows; ob Dependabot die
+Gruppe wie gewünscht als eine PR anlegt, zeigt erst der erste Lauf auf `main`.

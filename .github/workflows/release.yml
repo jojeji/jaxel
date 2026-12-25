@@ -8,11 +8,16 @@ name: Release
 #     Version abgeleitet ("v" + version aus apps/editor/src-tauri/tauri.conf.json),
 #     nach grünen Tests auf den gestarteten Commit gesetzt und gepusht.
 # Manueller Start ohne Haken baut nur und lädt die Installer als Workflow-Artefakte
-# hoch — ohne Release.
+# hoch — ohne Release. Dasselbe passiert bei jeder PR, die Tauri oder Rust-Pakete ändert.
 
 on:
   push:
     tags: ['v*']
+  pull_request:
+    paths:
+      - 'apps/editor/src-tauri/**'
+      - apps/editor/package.json
+      - .github/workflows/release.yml
   workflow_dispatch:
     inputs:
       release:
