@@ -1596,6 +1596,63 @@ describe("Tabs (mehrere Dokumente)", () => {
     expect(screen.getByText("/fake/second.xml")).toBeInTheDocument();
   });
 
+  describe("Scrollposition je Tab", () => {
+    const row = (count: number, prefix: string): string =>
+      `<${prefix}>${Array.from({ length: count }, (_, i) => `<${prefix}-${i}/>`).join("")}</${prefix}>`;
+    const LONG: Record<string, string> = { "/fake/lang-a.xml": row(300, "a"), "/fake/lang-b.xml": row(300, "b") };
+
+    const treeElement = () => document.querySelector<HTMLElement>(".tree-view")!;
+
+    async function openLongFiles() {
+      const fallback = vi.mocked(invoke).getMockImplementation()!;
+      vi.mocked(invoke).mockImplementation(async (cmd, args) => {
+        const content = cmd === "read_text_file" ? LONG[(args as { path: string }).path] : undefined;
+        return content ? { content, encoding: "UTF-8", mtimeMs: 1000, size: 100 } : fallback(cmd, args);
+      });
+      const user = userEvent.setup();
+      renderApp();
+      for (const path of Object.keys(LONG)) {
+        vi.mocked(open).mockResolvedValueOnce(path);
+        await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+        await screen.findByText(path.split("/").pop()!, { selector: ".tab__label" });
+      }
+      return user;
+    }
+    async function scrollTo(top: number, visibleName: string) {
+      // Im Testfenster begrenzt nichts die Höhe der App; der Baum wüchse sonst auf volle Länge.
+      document.querySelector<HTMLElement>(".tree-pane")!.style.cssText = "flex: none; height: 200px; width: 100%";
+      await waitFor(() => expect(treeElement().querySelectorAll(".tree-row").length).toBeLessThan(50));
+      treeElement().scrollTop = top;
+      expect(await within(treeElement()).findByText(visibleName)).toBeInTheDocument();
+    }
+    const showTab = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+      user.click(screen.getByText(name, { selector: ".tab__label" }));
+
+    it("bleibt beim Wechsel zu einem anderen Tab und zurück erhalten", async () => {
+      const user = await openLongFiles();
+      await scrollTo(2200, "b-100");
+      await showTab(user, "lang-a.xml");
+      expect(treeElement().scrollTop).toBe(0); // eigene Position, nicht die des anderen Tabs
+      await scrollTo(4400, "a-200");
+
+      await showTab(user, "lang-b.xml");
+      expect(treeElement().scrollTop).toBe(2200);
+      expect(within(treeElement()).getByText("b-100")).toBeInTheDocument();
+      await showTab(user, "lang-a.xml");
+      expect(treeElement().scrollTop).toBe(4400);
+      expect(within(treeElement()).getByText("a-200")).toBeInTheDocument();
+    });
+
+    it("bleibt beim Umschalten auf den Quelltext und zurück erhalten", async () => {
+      await openLongFiles();
+      await scrollTo(2200, "b-100");
+      fireEvent.keyDown(window, { key: "u", ctrlKey: true });
+      await screen.findByRole("region", { name: "Quelltext" });
+      fireEvent.keyDown(window, { key: "u", ctrlKey: true });
+      await waitFor(() => expect(treeElement().scrollTop).toBe(2200));
+    });
+  });
+
   it("Klick auf einen Tab wechselt das angezeigte Dokument", async () => {
     const user = await openSampleFile();
     vi.mocked(open).mockResolvedValueOnce("/fake/second.xml");

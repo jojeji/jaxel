@@ -54,7 +54,27 @@ function setDragGhost(event: React.DragEvent): void {
   window.setTimeout(() => document.body.removeChild(clone), 0);
 }
 
+/** What a tab's tree remembers while it is not on screen. Owned by App (one per tab) and written by
+ * TreeView directly: none of it needs a re-render of its own. */
+export interface TreeViewMemory {
+  scrollTop: number;
+  /** Measured heights of wrapped rows — without them the same scrollTop would show other rows. */
+  rowHeights: Map<string, number>;
+  /** Which `revealNodeId` was already scrolled to (or confirmed already visible) — without this,
+   * the reveal effect's `rows` dependency (needed so it can retry once an ancestor finishes
+   * expanding, see below) would also make it re-fire and yank the scroll back to a long-stale
+   * revealNodeId on ANY later, unrelated tree change (e.g. collapsing a distant node), not just
+   * when a new reveal is actually requested. */
+  handledRevealNodeId: string | null;
+}
+
+export function createTreeViewMemory(): TreeViewMemory {
+  return { scrollTop: 0, rowHeights: new Map(), handledRevealNodeId: null };
+}
+
 interface TreeViewProps {
+  /** The shown tab's memory; another object means another tab, whose position is then restored. */
+  memory?: TreeViewMemory;
   /**
    * Already-flattened visible rows. Expanded/collapsed state (and filter mode) live in
    * App, which computes this list — TreeView only virtualizes and renders it.
@@ -108,6 +128,7 @@ const DEFAULT_INDENT_CHARS = 2;
  * mounted, so this stays responsive for documents with tens/hundreds of thousands of nodes.
  */
 export function TreeView({
+  memory: tabMemory,
   rows,
   expanded,
   selectedIds,
@@ -129,23 +150,29 @@ export function TreeView({
 }: TreeViewProps): React.ReactElement {
   const displayRows = useMemo(() => withTombstones(rows, changes), [rows, changes]);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
+  const [ownMemory] = useState(createTreeViewMemory);
+  const memory = tabMemory ?? ownMemory;
+  // The position belongs to one memory (tab). For another one it is read from there, so the first
+  // render after a tab switch already shows the right rows — without a second pass, which would
+  // compute the row lists below twice (noticeable with 100,000 rows).
+  const [scroll, setScroll] = useState({ memory, top: memory.scrollTop });
+  const scrollTop = scroll.memory === memory ? scroll.top : memory.scrollTop;
+  function setScrollTop(next: number | ((current: number) => number)): void {
+    setScroll((previous) => {
+      const current = previous.memory === memory ? previous.top : memory.scrollTop;
+      const top = typeof next === "function" ? next(current) : next;
+      return previous.memory === memory && previous.top === top ? previous : { memory, top };
+    });
+  }
   const [viewportHeight, setViewportHeight] = useState(0);
   const [dragRowId, setDragRowId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
-  const rowHeightsRef = useRef(new Map<string, number>());
   const [rowHeightsRevision, setRowHeightsRevision] = useState(0);
   /** Set right before a toggle changes `rows`' length (expand/collapse adds/removes rows
    * below the toggled node) — the layout effect below then re-anchors scroll so the toggled
    * row stays at the same viewport pixel it was at, instead of drifting when the browser
    * clamps scrollTop to the new (shorter/taller) content height. */
   const scrollAnchorRef = useRef<{ nodeId: string; offsetInViewport: number } | null>(null);
-  /** Which `revealNodeId` the effect below has already scrolled to (or confirmed already
-   * visible) — without this, the effect's `rows` dependency (needed so it can retry once an
-   * ancestor finishes expanding, see below) would also make it re-fire and yank the scroll
-   * back to a long-stale revealNodeId on ANY later, unrelated tree change (e.g. collapsing a
-   * distant node), not just when a new reveal is actually requested. */
-  const handledRevealNodeIdRef = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     const el = containerRef.current;
@@ -156,6 +183,10 @@ export function TreeView({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    if (containerRef.current) containerRef.current.scrollTop = memory.scrollTop;
+  }, [memory]);
 
   useLayoutEffect(() => {
     const anchor = scrollAnchorRef.current;
@@ -169,14 +200,17 @@ export function TreeView({
   }, [displayRows]);
 
   useEffect(() => {
-    if (!revealNodeId) return;
-    if (revealNodeId === handledRevealNodeIdRef.current) return; // already satisfied this reveal request
+    if (!revealNodeId) {
+      memory.handledRevealNodeId = null;
+      return;
+    }
+    if (revealNodeId === memory.handledRevealNodeId) return; // already satisfied this reveal request
     const index = displayRows.findIndex((item) => item.kind === "node" && item.row.node.id === revealNodeId);
     if (index === -1) return; // ancestors not expanded yet in this pass; the next effect run will catch it
-    handledRevealNodeIdRef.current = revealNodeId; // don't re-center again on later, unrelated rows changes
+    memory.handledRevealNodeId = revealNodeId; // don't re-center again on later, unrelated rows changes
     setScrollTop((current) => {
       const rowTop = offsets[index] ?? 0;
-      const rowHeight = rowHeightsRef.current.get(revealNodeId) ?? ROW_HEIGHT;
+      const rowHeight = memory.rowHeights.get(revealNodeId) ?? ROW_HEIGHT;
       const next = rowTop < current
         ? rowTop
         : rowTop + rowHeight > current + viewportHeight
@@ -185,13 +219,13 @@ export function TreeView({
       if (next !== current && containerRef.current) containerRef.current.scrollTop = next;
       return next;
     });
-  }, [revealNodeId, displayRows, viewportHeight]);
+  }, [memory, revealNodeId, displayRows, viewportHeight]);
 
   const rowKey = (item: DisplayRow): string => item.kind === "tombstone" ? `tombstone-${item.tombstone.id}` : item.row.node.id;
   const offsets = useMemo(() => {
     const result = [0];
     for (const item of displayRows) {
-      result.push(result[result.length - 1]! + (rowHeightsRef.current.get(rowKey(item)) ?? ROW_HEIGHT));
+      result.push(result[result.length - 1]! + (memory.rowHeights.get(rowKey(item)) ?? ROW_HEIGHT));
     }
     return result;
     // rowHeightsRevision invalidates the prefix sums after a visible row is measured.
@@ -199,7 +233,7 @@ export function TreeView({
   }, [displayRows, rowHeightsRevision]);
   const totalHeight = offsets[offsets.length - 1] ?? 0;
   const bottomClearance = displayRows.length > 0
-    ? rowHeightsRef.current.get(rowKey(displayRows[displayRows.length - 1]!)) ?? ROW_HEIGHT
+    ? memory.rowHeights.get(rowKey(displayRows[displayRows.length - 1]!)) ?? ROW_HEIGHT
     : 0;
   function indexAtOffset(offset: number): number {
     let low = 0;
@@ -216,8 +250,8 @@ export function TreeView({
   const visibleRows = displayRows.slice(startIndex, endIndex);
   function setRowHeight(id: string, height: number): void {
     const next = Math.max(ROW_HEIGHT, Math.min(MAX_ROW_HEIGHT, Math.ceil(height)));
-    if (rowHeightsRef.current.get(id) === next) return;
-    rowHeightsRef.current.set(id, next);
+    if (memory.rowHeights.get(id) === next) return;
+    memory.rowHeights.set(id, next);
     setRowHeightsRevision((revision) => revision + 1);
   }
 
@@ -268,7 +302,10 @@ export function TreeView({
       ref={containerRef}
       className="tree-view"
       style={treeStyle}
-      onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onScroll={(event) => {
+        memory.scrollTop = event.currentTarget.scrollTop;
+        setScrollTop(memory.scrollTop);
+      }}
     >
       <div
         className="tree-view__spacer"
@@ -288,7 +325,7 @@ export function TreeView({
                 tombstone={item.tombstone}
                 depth={item.depth}
                 top={top}
-                height={rowHeightsRef.current.get(`tombstone-${item.tombstone.id}`) ?? ROW_HEIGHT}
+                height={memory.rowHeights.get(`tombstone-${item.tombstone.id}`) ?? ROW_HEIGHT}
               />
             );
           }

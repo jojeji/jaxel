@@ -2393,3 +2393,9 @@ passenden Browser jetzt selbst nach, sonst scheiterte jede playwright-Aktualisie
 Referenzbilder neu erzeugt: Der neue Container bringt eine andere Monospace-Schrift mit, und die
 alten Bilder zeigten in der ersten Zeile versehentlich den Hover-Zustand. CSS und UI-Code sind
 unverändert. Offen: Lauf unter echtem Windows; drei nicht mehr gepflegte Rust-Pakete (nur Linux, über Tauri).
+
+## Nachtrag 2026-12-25 — Scrollposition je Tab
+
+Umsetzung und Messwerte siehe `docs/entscheidungen.md`. Zwei neue Tests, die ohne die Lösung
+fehlschlagen. Geprüft auch in der echten Tauri-App unter Linux. Offen: Wird eine Datei extern geändert
+und neu geladen, wurde die Scrollposition nicht untersucht.

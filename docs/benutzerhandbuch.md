@@ -94,6 +94,7 @@ punktuell bearbeiten und Knotenpfade kopieren müssen.
 - **Öffnen über Dateiverknüpfung**: Ist Jaxel das Standardprogramm für XML-/JSON-/`.ext`-Dateien, wird
   das Fenster beim Öffnen einer Datei automatisch sichtbar gemacht und in den Vordergrund geholt.
   Das gilt auch, wenn Jaxel bereits läuft oder zuvor minimiert war.
+- **Position bleibt**: Jeder Tab merkt sich, was aufgeklappt ist und wohin du gescrollt hast.
 - **Viele Tabs**: Bei Überlauf erscheinen Randpfeile statt eines überlagernden Scrollbalkens.
   Mausrad und `Shift`+Mausrad blättern horizontal. Die Tab-Übersicht mit Listenbutton erlaubt
   Suche, direkte Aktivierung und Einzel-Schließen; `Strg+P` öffnet sie ebenfalls.

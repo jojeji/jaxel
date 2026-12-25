@@ -11,6 +11,11 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+### Behoben
+
+- Beim Wechsel zwischen Tabs und zwischen Baum und Quelltext bleibt die Scrollposition des Baums
+  erhalten. Bisher sprang der Baum an den Anfang.
+
 ### Sicherheit
 
 - Aus Base64 dekodierte Dateien (etwa PDFs) sind im Temp-Ordner nur noch für den eigenen Benutzer

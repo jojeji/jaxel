@@ -66,3 +66,6 @@ immer als Annahme kennzeichnen und in `docs/status.md` dokumentieren.
    version`, `cargo info <paket>`) — nie aus dem Gedächtnis und nie vom Schwesterprojekt übernehmen.
    Keine Vorabversionen, keine ungepflegten Pakete neu aufnehmen. Ausnahmen mit Grund in
    `docs/entscheidungen.md` festhalten.
+7. **Performance ist das oberste Gebot.** Neue Features von Bibliotheken nur einsetzen, wenn sie sich
+   wirklich lohnen und Jaxel nicht deutlich langsamer oder speicherhungriger machen. Bei Änderungen
+   an Baum, Tabs, Parser oder Suche mit großen Dateien (100.000 Zeilen) vorher/nachher messen.
