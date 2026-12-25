@@ -2396,7 +2396,6 @@ unverändert. Offen: Lauf unter echtem Windows; drei nicht mehr gepflegte Rust-P
 
 ## Nachtrag 2026-12-25 — Scrollposition je Tab
 
-Umsetzung siehe `docs/entscheidungen.md`. Drei neue Tests, die ohne die Lösung fehlschlagen; zehn
-bestehende prüfen jetzt den sichtbaren Baum, weil verborgene Tabs im DOM bleiben. Geprüft auch in der
-echten Tauri-App unter Linux. Offen: Wird eine Datei extern geändert und neu geladen, wurde die
-Scrollposition nicht untersucht.
+Umsetzung und Messwerte siehe `docs/entscheidungen.md`. Zwei neue Tests, die ohne die Lösung
+fehlschlagen. Geprüft auch in der echten Tauri-App unter Linux. Offen: Wird eine Datei extern geändert
+und neu geladen, wurde die Scrollposition nicht untersucht.

@@ -1412,17 +1412,18 @@ betroffene Theme an. Möglich ist das nur, weil die Umgebung feststeht.
 4. **Node über `lts/*`** in den Workflows: neue LTS-Versionen kommen ohne Handgriff.
 5. **Weiter kein automatisches Mergen**, Begründung wie bei Tauri.
 
-## 2026-12-25 — Baumansichten der Tabs bleiben eingehängt (`<Activity>`)
+## 2026-12-25 — Performance zuerst; Scrollposition je Tab ohne `<Activity>` (PO)
 
-1. **Jeder Tab behält seine eigene Baumansicht** (`tree/KeptView.tsx`), verborgen über Reacts
-   `<Activity>`. So bleiben Scrollposition und gemessene Zeilenhöhen erhalten, auch beim Umschalten
-   auf den Quelltext. Ausdrücklicher Wunsch des PO, dafür neue React-Mittel zu nutzen.
-2. **Verborgene Ansichten sind eingefroren:** App berechnet Zeilen und Auswahl nur für den aktiven
-   Tab. Erst beim Zurückkehren bekommt die Ansicht wieder aktuelle Daten.
-3. **Aufgeklappte Knoten, Filter und Sprungziel sind an die Tab-id gebunden** statt nach dem Wechsel
+1. **Performance ist das oberste Gebot.** Neue Features von React, Tauri usw. sind willkommen, aber
+   nur, wenn sie sich wirklich lohnen und Jaxel dadurch nicht deutlich langsamer wird oder mehr
+   Speicher braucht. Im Zweifel mit großen Dateien gegen den bisherigen Stand messen.
+2. **Scrollposition je Tab:** App hält pro Tab ein kleines `TreeViewMemory` (Position, gemessene
+   Zeilenhöhen, erledigtes Sprungziel); es bleibt bei einer einzigen Baumansicht.
+3. **Verworfen: `<Activity>`**, das jede Baumansicht im Hintergrund behält. Gleiches Ergebnis, aber
+   197 MB Speicher gegen 146 MB (vorher 135 MB) bei 4 Dateien mit je 100.000 aufgeklappten Zeilen.
+   Die Rechenzeit je Tabwechsel ist bei allen Varianten gleich (46 bis 52 ms, Messrauschen).
+4. **Aufgeklappte Knoten, Filter und Sprungziel sind an die Tab-id gebunden** statt nach dem Wechsel
    per Effekt umkopiert: Schon ein einziger Durchlauf mit den Werten des anderen Tabs verkürzt den
    Baum, und der Browser setzt die Position zurück.
-4. **Preis (gemessen, 4 Dateien mit je 100.000 voll aufgeklappten Zeilen):** Speicher 197 statt
-   135 MB, Tabwechsel 31 statt 21 ms.
-5. **React Compiler bewusst nicht:** Er setzt unveränderliche Daten voraus, Commands ändern den Baum
-   aber direkt. Auswahl und Suche beginnen nach einem Tabwechsel weiterhin neu.
+5. **React Compiler nicht:** Er setzt unveränderliche Daten voraus, Commands ändern den Baum aber
+   direkt. Auswahl und Suche beginnen nach einem Tabwechsel weiterhin neu.

@@ -69,7 +69,7 @@ import {
   setSearchDockSide,
   type SearchDockSide,
 } from "./state/local-prefs.js";
-import { TreeView, type DropPosition, type EditingField } from "./tree/TreeView.js";
+import { TreeView, createTreeViewMemory, type DropPosition, type EditingField, type TreeViewMemory } from "./tree/TreeView.js";
 import { SourceView } from "./source/SourceView.js";
 import { pathFrom } from "./source/source-rows.js";
 import { FocusBreadcrumb } from "./tree/FocusBreadcrumb.js";
@@ -90,7 +90,6 @@ import {
   type SelectModifier,
 } from "./tree/selection.js";
 import { buildFilterKeepSet, flattenFiltered } from "./tree/filter.js";
-import { KeptView } from "./tree/KeptView.js";
 import { AttributesPanel } from "./panels/AttributesPanel.js";
 import { RightSidebar, type SidebarTab } from "./panels/RightSidebar.js";
 import { SearchPanel } from "./search/SearchPanel.js";
@@ -199,6 +198,13 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("attributes");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newDocOpen, setNewDocOpen] = useState(false);
+  /** Scroll position etc. of each tab's tree, by tab id. Mutable on purpose (see TreeViewMemory). */
+  const [treeMemories] = useState(() => new Map<string, TreeViewMemory>());
+  function treeMemoryOf(tabId: string): TreeViewMemory {
+    let memory = treeMemories.get(tabId);
+    if (!memory) treeMemories.set(tabId, (memory = createTreeViewMemory()));
+    return memory;
+  }
   // Reveal request and tree filter belong to the tab they were made in. Bound to its id they are
   // off from the very first render after a tab switch — one render with the other tab's values
   // would shorten the tree for a moment, and the browser would clamp its scroll position.
@@ -1655,11 +1661,14 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     copyPath(selectedRow.node, kind);
   }
 
-  /** Closes tabs and forgets their remembered expanded nodes (`expandedByTab`) — otherwise the map would grow forever across a long session of opening/closing tabs. */
+  /** Closes tabs and forgets what was remembered for them (`expandedByTab`, `treeMemories`) —
+   * otherwise the maps would grow forever across a long session of opening/closing tabs. */
   function closeTabsAndForgetView(keys: string[]): void {
+    const closedIds = tabs.filter((tab) => keys.includes(tab.key)).map((tab) => tab.id);
+    for (const id of closedIds) treeMemories.delete(id);
     setExpandedByTab((byTab) => {
       const next = new Map(byTab);
-      for (const tab of tabs) if (keys.includes(tab.key)) next.delete(tab.id);
+      for (const id of closedIds) next.delete(id);
       return next;
     });
     closeTabs(keys);
@@ -2004,36 +2013,6 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
       />
     );
 
-  const treeViewEl = (
-    <TreeView
-      rows={rows}
-      expanded={expanded}
-      selectedIds={selection.ids}
-      onToggle={toggleRow}
-      onSelect={selectRow}
-      editingField={editingField}
-      onStartEditName={(row) => setEditingField({ nodeId: row.node.id, field: "name" })}
-      onStartEditValue={(row) => setEditingField({ nodeId: row.node.id, field: "value" })}
-      onCommitEdit={handleCommitEdit}
-      onCancelEdit={() => setEditingField(null)}
-      onRowContextMenu={(row, x, y) => {
-        // Right-clicking inside the multi-selection keeps it (the menu then acts on
-        // all of it); right-clicking anywhere else collapses to that one row first.
-        setSelection((current) => selectionForActionOn(current, row.node.id));
-        setContextMenu({ x, y });
-      }}
-      onMoveNode={handleMoveNode}
-      onDecodeBase64={(row) => {
-        if (row.node.value) handleDecodeBase64(row.node.value);
-      }}
-      revealNodeId={revealNodeId}
-      changes={changes}
-      readOnly={readOnly}
-      indentChars={indentChars(settings.indent)}
-      lineNumbers={treeLineNumbers}
-    />
-  );
-
   return (
     <div className="app-shell" style={{ "--editor-font-size": `${settings.editorFontSize}px` } as React.CSSProperties}>
       <header className="app-chrome">
@@ -2127,18 +2106,6 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
                   onNavigate={handleBreadcrumbNavigate}
                 />
               )}
-              {/* One view per tab, so each keeps its scroll position. Sorted by id: reordering the
-                  tabs must not move these elements in the DOM, which would reset their scrolling. */}
-              {[...tabs]
-                .sort((a, b) => a.id.localeCompare(b.id))
-                .map((tab) => {
-                  const active = tab.id === activeTabId && !sourceView;
-                  return (
-                    <KeptView key={tab.id} active={active}>
-                      {active ? treeViewEl : null}
-                    </KeptView>
-                  );
-                })}
               {sourceView ? (
                 sourceState && sourceState.tabId === activeTab?.id ? (
                   <SourceView
@@ -2151,7 +2118,37 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
                   <div className="source-view__generating">{t("source.generating")}</div>
                 )
               ) : (
-                changes?.truncated && <div className="tree-changes-hint">{t("tree.changesTruncated")}</div>
+                <>
+                <TreeView
+                  memory={activeTab ? treeMemoryOf(activeTab.id) : undefined}
+                  rows={rows}
+                  expanded={expanded}
+                  selectedIds={selection.ids}
+                  onToggle={toggleRow}
+                  onSelect={selectRow}
+                  editingField={editingField}
+                  onStartEditName={(row) => setEditingField({ nodeId: row.node.id, field: "name" })}
+                  onStartEditValue={(row) => setEditingField({ nodeId: row.node.id, field: "value" })}
+                  onCommitEdit={handleCommitEdit}
+                  onCancelEdit={() => setEditingField(null)}
+                  onRowContextMenu={(row, x, y) => {
+                    // Right-clicking inside the multi-selection keeps it (the menu then acts on
+                    // all of it); right-clicking anywhere else collapses to that one row first.
+                    setSelection((current) => selectionForActionOn(current, row.node.id));
+                    setContextMenu({ x, y });
+                  }}
+                  onMoveNode={handleMoveNode}
+                  onDecodeBase64={(row) => {
+                    if (row.node.value) handleDecodeBase64(row.node.value);
+                  }}
+                  revealNodeId={revealNodeId}
+                  changes={changes}
+                  readOnly={readOnly}
+                  indentChars={indentChars(settings.indent)}
+                  lineNumbers={treeLineNumbers}
+                />
+                {changes?.truncated && <div className="tree-changes-hint">{t("tree.changesTruncated")}</div>}
+                </>
               )}
             </div>
             {sourceView ? null : searchDockSide === "right" ? (
