@@ -1411,3 +1411,18 @@ betroffene Theme an. Möglich ist das nur, weil die Umgebung feststeht.
 3. **Drei Tage Wartezeit** je neuer Version: Manipulierte Pakete fallen meist in den ersten Tagen auf.
 4. **Node über `lts/*`** in den Workflows: neue LTS-Versionen kommen ohne Handgriff.
 5. **Weiter kein automatisches Mergen**, Begründung wie bei Tauri.
+
+## 2026-12-25 — Baumansichten der Tabs bleiben eingehängt (`<Activity>`)
+
+1. **Jeder Tab behält seine eigene Baumansicht** (`tree/KeptView.tsx`), verborgen über Reacts
+   `<Activity>`. So bleiben Scrollposition und gemessene Zeilenhöhen erhalten, auch beim Umschalten
+   auf den Quelltext. Ausdrücklicher Wunsch des PO, dafür neue React-Mittel zu nutzen.
+2. **Verborgene Ansichten sind eingefroren:** App berechnet Zeilen und Auswahl nur für den aktiven
+   Tab. Erst beim Zurückkehren bekommt die Ansicht wieder aktuelle Daten.
+3. **Aufgeklappte Knoten, Filter und Sprungziel sind an die Tab-id gebunden** statt nach dem Wechsel
+   per Effekt umkopiert: Schon ein einziger Durchlauf mit den Werten des anderen Tabs verkürzt den
+   Baum, und der Browser setzt die Position zurück.
+4. **Preis (gemessen, 4 Dateien mit je 100.000 voll aufgeklappten Zeilen):** Speicher 197 statt
+   135 MB, Tabwechsel 31 statt 21 ms.
+5. **React Compiler bewusst nicht:** Er setzt unveränderliche Daten voraus, Commands ändern den Baum
+   aber direkt. Auswahl und Suche beginnen nach einem Tabwechsel weiterhin neu.

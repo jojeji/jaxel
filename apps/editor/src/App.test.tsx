@@ -233,6 +233,15 @@ async function openSampleFile(path = "/fake/sample.xml") {
   return user;
 }
 
+/** Der Baum auf dem Bildschirm. Die anderen Tabs bleiben eingehängt, aber verborgen (KeptView) —
+ * `screen` fände auch deren Zeilen. */
+function shownTreeElement(): HTMLElement {
+  const shown = Array.from(document.querySelectorAll<HTMLElement>(".tree-view")).filter((tree) => tree.checkVisibility());
+  expect(shown).toHaveLength(1);
+  return shown[0]!;
+}
+const shownTree = () => within(shownTreeElement());
+
 /** Eingerückter Zeilenanfang einer Baumzeile in px (berechnet — der Einzug kommt aus CSS-Variablen). */
 function indentPx(row: HTMLElement): number {
   return parseFloat(getComputedStyle(row).paddingLeft);
@@ -1433,9 +1442,9 @@ describe("Fokus-Ansicht ab Knoten", () => {
     expect(screen.getByText("sample.xml", { selector: ".tab__label" })).toBeInTheDocument();
 
     // Nur der P-1-Unterbaum ist sichtbar (automatisch aufgeklappt) — nicht "catalog" oder P-2.
-    expect(screen.getAllByText("person", { selector: ".tree-row__name" })).toHaveLength(1);
-    expect(await screen.findByText("Anna")).toBeInTheDocument();
-    expect(screen.queryByText("catalog", { selector: ".tree-row__name" })).not.toBeInTheDocument();
+    expect(shownTree().getAllByText("person", { selector: ".tree-row__name" })).toHaveLength(1);
+    expect(await shownTree().findByText("Anna")).toBeInTheDocument();
+    expect(shownTree().queryByText("catalog", { selector: ".tree-row__name" })).not.toBeInTheDocument();
     expect(screen.queryByText("Bert")).not.toBeInTheDocument();
 
     // Breadcrumb zeigt den Pfad von der echten Wurzel bis zum Fokus-Knoten.
@@ -1453,7 +1462,7 @@ describe("Fokus-Ansicht ab Knoten", () => {
     await user.click(screen.getByRole("menuitem", { name: "Fokus ab hier öffnen" }));
     await screen.findByText("person — sample.xml", { selector: ".tab__label" });
 
-    fireEvent.contextMenu(screen.getByText("person", { selector: ".tree-row__name" }).closest(".tree-row")!);
+    fireEvent.contextMenu(shownTree().getByText("person", { selector: ".tree-row__name" }).closest(".tree-row")!);
     expect(screen.getByRole("menuitem", { name: "Fokus ab hier öffnen" })).toBeDisabled();
   });
 
@@ -1471,8 +1480,8 @@ describe("Fokus-Ansicht ab Knoten", () => {
 
     // Zurueck zur Vollansicht desselben Dokuments: die Aenderung ist da (kein Klon).
     await user.click(screen.getByText("sample.xml", { selector: ".tab__label" }));
-    await user.click(screen.getAllByText("person")[0]!);
-    expect(await screen.findByText("Annika")).toBeInTheDocument();
+    await user.click(shownTree().getAllByText("person")[0]!);
+    expect(await shownTree().findByText("Annika")).toBeInTheDocument();
   });
 
   it("Klick auf die Wurzel im Breadcrumb verlaesst den Fokus (kein Duplikat-Tab)", async () => {
@@ -1494,7 +1503,7 @@ describe("Fokus-Ansicht ab Knoten", () => {
     await user.click(screen.getByRole("menuitem", { name: "Fokus ab hier öffnen" }));
     await screen.findByText("person — sample.xml", { selector: ".tab__label" });
 
-    await user.click(screen.getByText("person", { selector: ".tree-row__name" }));
+    await user.click(shownTree().getByText("person", { selector: ".tree-row__name" }));
     fireEvent.keyDown(window, { key: "Delete" });
 
     // Fokus-Tab verschmilzt mit dem vorhandenen Vollansicht-Tab (kein Absturz, kein toter Tab).
@@ -1596,6 +1605,71 @@ describe("Tabs (mehrere Dokumente)", () => {
     expect(screen.getByText("/fake/second.xml")).toBeInTheDocument();
   });
 
+  describe("Scrollposition je Tab", () => {
+    const row = (count: number, prefix: string): string =>
+      `<${prefix}>${Array.from({ length: count }, (_, i) => `<${prefix}-${i}/>`).join("")}</${prefix}>`;
+    const LONG: Record<string, string> = { "/fake/lang-a.xml": row(300, "a"), "/fake/lang-b.xml": row(300, "b") };
+
+    async function openLongFiles() {
+      const fallback = vi.mocked(invoke).getMockImplementation()!;
+      vi.mocked(invoke).mockImplementation(async (cmd, args) => {
+        const content = cmd === "read_text_file" ? LONG[(args as { path: string }).path] : undefined;
+        return content ? { content, encoding: "UTF-8", mtimeMs: 1000, size: 100 } : fallback(cmd, args);
+      });
+      const user = userEvent.setup();
+      renderApp();
+      for (const path of Object.keys(LONG)) {
+        vi.mocked(open).mockResolvedValueOnce(path);
+        await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+        await screen.findByText(path.split("/").pop()!, { selector: ".tab__label" });
+      }
+      return user;
+    }
+    async function scrollTo(top: number, visibleName: string) {
+      const tree = shownTreeElement();
+      // Im Testfenster begrenzt nichts die Höhe der App; der Baum wüchse sonst auf volle Länge.
+      tree.style.flex = "none";
+      tree.style.height = "200px";
+      await waitFor(() => expect(tree.querySelectorAll(".tree-row").length).toBeLessThan(50));
+      tree.scrollTop = top;
+      expect(await shownTree().findByText(visibleName)).toBeInTheDocument();
+    }
+    const showTab = (user: ReturnType<typeof userEvent.setup>, name: string) =>
+      user.click(screen.getByText(name, { selector: ".tab__label" }));
+
+    it("bleibt beim Wechsel zu einem anderen Tab und zurück erhalten", async () => {
+      const user = await openLongFiles();
+      await scrollTo(2200, "b-100");
+      await showTab(user, "lang-a.xml");
+      expect(shownTreeElement().scrollTop).toBe(0); // eigene Position, nicht die des anderen Tabs
+      await scrollTo(4400, "a-200");
+
+      await showTab(user, "lang-b.xml");
+      expect(shownTreeElement().scrollTop).toBe(2200);
+      expect(shownTree().getByText("b-100")).toBeInTheDocument();
+      await showTab(user, "lang-a.xml");
+      expect(shownTreeElement().scrollTop).toBe(4400);
+      expect(shownTree().getByText("a-200")).toBeInTheDocument();
+    });
+
+    it("bleibt beim Umschalten auf den Quelltext und zurück erhalten", async () => {
+      await openLongFiles();
+      await scrollTo(2200, "b-100");
+      fireEvent.keyDown(window, { key: "u", ctrlKey: true });
+      await screen.findByRole("region", { name: "Quelltext" });
+      fireEvent.keyDown(window, { key: "u", ctrlKey: true });
+      await waitFor(() => expect(shownTreeElement().scrollTop).toBe(2200));
+    });
+
+    it("hängt den Baum eines geschlossenen Tabs aus", async () => {
+      const user = await openLongFiles();
+      await showTab(user, "lang-a.xml");
+      expect(document.querySelectorAll(".tree-view")).toHaveLength(2);
+      await user.click(screen.getAllByTitle("Tab schließen")[1]!); // lang-b.xml, gerade verborgen
+      expect(document.querySelectorAll(".tree-view")).toHaveLength(1);
+    });
+  });
+
   it("Klick auf einen Tab wechselt das angezeigte Dokument", async () => {
     const user = await openSampleFile();
     vi.mocked(open).mockResolvedValueOnce("/fake/second.xml");
@@ -1603,8 +1677,8 @@ describe("Tabs (mehrere Dokumente)", () => {
     await screen.findByText("inventory");
 
     await user.click(screen.getByText("sample.xml"));
-    expect(await screen.findByText("catalog")).toBeInTheDocument();
-    expect(screen.queryByText("inventory")).not.toBeInTheDocument();
+    expect(await shownTree().findByText("catalog")).toBeInTheDocument();
+    expect(shownTree().queryByText("inventory")).not.toBeInTheDocument();
   });
 
   it("öffnet die Tab-Übersicht und aktiviert einen gefilterten Tab", async () => {
@@ -1985,7 +2059,7 @@ describe("Quelltextansicht", () => {
     await screen.findByRole("region", { name: "Quelltext" });
     expect(sourceLines()[1]).toBe("<catalog>");
     expect(sourceLines()[3]).toBe("    <name>Anna</name>");
-    expect(document.querySelector(".tree-row")).toBeNull();
+    expect(document.querySelector(".tree-row")).not.toBeVisible();
 
     fireEvent.keyDown(window, { key: "u", ctrlKey: true });
     expect(await screen.findByText("catalog", { selector: ".tree-row__name" })).toBeInTheDocument();
@@ -2912,7 +2986,7 @@ describe("Ungespeicherte Änderungen beim Schließen", () => {
     await user.click(screen.getByRole("menuitem", { name: "Fokus ab hier öffnen" }));
     await screen.findByText("person — sample.xml", { selector: ".tab__label" });
 
-    await user.click(screen.getByText("person", { selector: ".tree-row__name" }));
+    await user.click(shownTree().getByText("person", { selector: ".tree-row__name" }));
     fireEvent.keyDown(window, { key: "+", ctrlKey: true }); // dirty (geteilter CommandBus)
 
     const closeButtons = screen.getAllByTitle("Tab schließen");
@@ -3095,8 +3169,8 @@ describe("Sitzung wiederherstellen", () => {
     expect(await screen.findByText("sample.xml", { selector: ".tab__label" })).toBeInTheDocument();
     expect(await screen.findByText("second.xml", { selector: ".tab__label" })).toBeInTheDocument();
     // Der gemerkte aktive Tab (sample.xml) zeigt seinen Baum, nicht der zuletzt geöffnete.
-    expect(await screen.findByText("catalog")).toBeInTheDocument();
-    expect(screen.queryByText("inventory")).not.toBeInTheDocument();
+    await waitFor(() => expect(shownTree().getByText("catalog")).toBeInTheDocument());
+    expect(shownTree().queryByText("inventory")).not.toBeInTheDocument();
   });
 
   it("stellt nichts wieder her, wenn die Einstellung deaktiviert ist", async () => {
@@ -3156,8 +3230,8 @@ describe("Öffnen mit / Kommandozeilen-Pfade (pending open paths)", () => {
 
     renderApp();
 
-    expect(await screen.findByText("inventory")).toBeInTheDocument();
-    expect(screen.queryByText("catalog")).not.toBeInTheDocument();
+    await waitFor(() => expect(shownTree().getByText("inventory")).toBeInTheDocument());
+    expect(shownTree().queryByText("catalog")).not.toBeInTheDocument();
   });
 
   it("öffnet beim Start ALLE wartenden Pfade, nicht nur den ersten", async () => {
@@ -3539,7 +3613,7 @@ describe("JSONL (nur ansehen)", () => {
 
   /** Die Datensatz-Zeilen (alle `$root`-Knoten unterhalb der Wurzel, ohne Fehlerzeilen). */
   const recordRows = (): HTMLElement[] =>
-    Array.from(document.querySelectorAll<HTMLElement>(".tree-row"))
+    Array.from(shownTreeElement().querySelectorAll<HTMLElement>(".tree-row"))
       .filter((row) => row.querySelector(".tree-row__name")?.textContent === "$root")
       .slice(1);
   const invalidRows = (): HTMLElement[] => Array.from(document.querySelectorAll<HTMLElement>(".tree-row--invalid"));

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   isInsideComment,
   looksLikeBase64,
@@ -157,6 +157,13 @@ export function TreeView({
     return () => observer.disconnect();
   }, []);
 
+  /** Runs on mount and whenever `<Activity>` shows this view again (see KeptView): browsers do not
+   * promise to keep the scroll offset of an element that was `display: none`. */
+  const restoreScroll = useEffectEvent(() => {
+    if (containerRef.current) containerRef.current.scrollTop = scrollTop;
+  });
+  useLayoutEffect(() => restoreScroll(), []);
+
   useLayoutEffect(() => {
     const anchor = scrollAnchorRef.current;
     if (!anchor) return;
@@ -169,7 +176,10 @@ export function TreeView({
   }, [displayRows]);
 
   useEffect(() => {
-    if (!revealNodeId) return;
+    if (!revealNodeId) {
+      handledRevealNodeIdRef.current = null;
+      return;
+    }
     if (revealNodeId === handledRevealNodeIdRef.current) return; // already satisfied this reveal request
     const index = displayRows.findIndex((item) => item.kind === "node" && item.row.node.id === revealNodeId);
     if (index === -1) return; // ancestors not expanded yet in this pass; the next effect run will catch it
