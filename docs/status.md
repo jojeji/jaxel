@@ -2390,4 +2390,6 @@ Versionen siehe `docs/entscheidungen.md`. Am Anwendungscode war keine Änderung 
 Node 26: Core 461, Editor 480, Rust 24, Typecheck; Oberfläche alt gegen neu in allen 7 Themes
 pixelgleich; echte Tauri-App unter Linux (Xvfb). Der Bildvergleich lädt den zur playwright-Version
 passenden Browser jetzt selbst nach, sonst scheiterte jede playwright-Aktualisierung am Container.
-Offen: Lauf unter echtem Windows; drei nicht mehr gepflegte Rust-Pakete (nur Linux, über Tauri).
+Referenzbilder neu erzeugt: Der neue Container bringt eine andere Monospace-Schrift mit, und die
+alten Bilder zeigten in der ersten Zeile versehentlich den Hover-Zustand. CSS und UI-Code sind
+unverändert. Offen: Lauf unter echtem Windows; drei nicht mehr gepflegte Rust-Pakete (nur Linux, über Tauri).
