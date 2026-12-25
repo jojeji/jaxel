@@ -1399,3 +1399,15 @@ betroffene Theme an. Möglich ist das nur, weil die Umgebung feststeht.
 3. **Löst ab:** die Festlegung auf React 18 im Kickoff (2026-07-17, Punkt 2). Der übrige Stack bleibt.
 4. **Stand:** React, TypeScript und die GitHub-Actions sind noch nicht angehoben. Annahme: Das folgt
    nach dem laufenden Windows-Test, damit der getestete Stand auch der veröffentlichte ist.
+
+## 2026-12-25 — Alles auf neuestem Stand, Dependabot prüft alles (PO)
+
+1. **Angehoben:** React 18 → 19, TypeScript 5 → 7, Node 22 → aktuelle LTS (26), base64 0.23, alle
+   GitHub-Actions und die übrigen Pakete auf die neueste stabile Version. Damit ist Punkt 4 des
+   Eintrags „Immer auf den neuesten stabilen Versionen aufbauen“ erledigt, auf Wunsch des PO schon
+   vor dem Windows-Test.
+2. **Dependabot prüft npm, Rust und GitHub-Actions**, gebündelt in höchstens einer PR pro Woche. Löst
+   „Dependabot nur für Tauri“ ab. Major-Sprünge sind dabei, nur Tauri 3 nicht (Migration).
+3. **Drei Tage Wartezeit** je neuer Version: Manipulierte Pakete fallen meist in den ersten Tagen auf.
+4. **Node über `lts/*`** in den Workflows: neue LTS-Versionen kommen ohne Handgriff.
+5. **Weiter kein automatisches Mergen**, Begründung wie bei Tauri.
