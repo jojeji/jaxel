@@ -1,0 +1,32 @@
+# Hält Tauri aktuell: höchstens eine PR pro Woche, Rust- und JavaScript-Seite zusammen.
+# Zusammen, weil "tauri build" abbricht, wenn beide Seiten verschiedene Minor-Versionen haben.
+# Alle anderen Abhängigkeiten bleiben bewusst außen vor; echte Lücken meldet security.yml.
+# Große Sprünge (Tauri 3) sind eine Migration und werden nicht automatisch vorgeschlagen.
+version: 2
+
+multi-ecosystem-groups:
+  tauri:
+    schedule:
+      interval: weekly
+
+updates:
+  - package-ecosystem: cargo
+    directory: /apps/editor/src-tauri
+    multi-ecosystem-group: tauri
+    patterns: ['tauri', 'tauri-*']
+    allow:
+      - dependency-name: 'tauri'
+      - dependency-name: 'tauri-*'
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: npm
+    directory: /
+    multi-ecosystem-group: tauri
+    patterns: ['@tauri-apps/*']
+    allow:
+      - dependency-name: '@tauri-apps/*'
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

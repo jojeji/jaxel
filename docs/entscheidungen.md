@@ -1375,3 +1375,15 @@ betroffene Theme an. Möglich ist das nur, weil die Umgebung feststeht.
    Start nach 24 Stunden gelöscht. Sofort löschen geht nicht, der Betrachter braucht sie noch.
 5. **Bewusst nicht:** Dateizugriff der Oberfläche einschränken — ein Editor muss frei gewählte Dateien
    lesen und schreiben können.
+
+## 2026-12-25 — Tauri wird laufend aktuell gehalten
+
+1. **Dependabot nur für Tauri** (`.github/dependabot.yml`): höchstens eine PR pro Woche, Rust- und
+   JavaScript-Pakete gemeinsam, weil `tauri build` bei verschiedenen Minor-Versionen abbricht. Andere
+   Abhängigkeiten bleiben außen vor, damit keine PR-Flut entsteht; Lücken meldet `security.yml`.
+2. **Kein automatisches Mergen:** Der Bau zeigt nicht, ob das Fenster unter Windows richtig erscheint.
+3. **Tauri 3 ausgenommen** (Major-Sprung): eine Migration, die bewusst geplant wird.
+4. **Der Release-Workflow baut jetzt auch bei PRs**, die `src-tauri`, `apps/editor/package.json` oder
+   ihn selbst ändern, ohne Release. Die Installer hängen als Artefakte am Lauf.
+5. **Kein `rust-version` mehr in `Cargo.toml`:** Der Vorlagenwert 1.77.2 hielt Tauri still auf 2.11
+   fest. Der Clipboard-Pin auf 2.3 entfällt, er sollte nur zu Tauri 2.11 passen.
