@@ -17,7 +17,7 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
   lesbar. Jaxel löscht sie beim Start, sobald sie älter als 24 Stunden sind.
 - Die Oberfläche darf nur noch mitgelieferten Code ausführen (Content-Security-Policy).
 - Rust-Bibliotheken mit bekannten Sicherheitsmeldungen aktualisiert.
-- Tauri (das Grundgerüst der Desktop-App) auf 2.13 aktualisiert.
+- Tauri (das Grundgerüst der Desktop-App) auf 2.13 und React auf 19 aktualisiert.
 
 ## [0.15.1] - 2026-12-24
 

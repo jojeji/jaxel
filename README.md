@@ -129,7 +129,7 @@ Alle Funktionen und Tastenkürzel stehen im **[Benutzerhandbuch](docs/benutzerha
 
 ## Entwicklung
 
-Du brauchst Node.js 22 (mindestens 22.12), Rust (stable) und die
+Du brauchst die aktuelle LTS-Version von Node.js (derzeit 26), Rust (stable) und die
 [Tauri-2-Voraussetzungen](https://v2.tauri.app/start/prerequisites/). Unter Debian und Ubuntu:
 
 ```bash

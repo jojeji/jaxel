@@ -1,32 +1,41 @@
-# Hält Tauri aktuell: höchstens eine PR pro Woche, Rust- und JavaScript-Seite zusammen.
-# Zusammen, weil "tauri build" abbricht, wenn beide Seiten verschiedene Minor-Versionen haben.
-# Alle anderen Abhängigkeiten bleiben bewusst außen vor; echte Lücken meldet security.yml.
-# Große Sprünge (Tauri 3) sind eine Migration und werden nicht automatisch vorgeschlagen.
+# Hält alles aktuell: npm, Rust und GitHub-Actions, gebündelt in höchstens einer PR pro Woche.
+# npm und Rust gemeinsam, weil "tauri build" abbricht, wenn die Tauri-Pakete beider Seiten
+# verschiedene Minor-Versionen haben. Major-Sprünge sind dabei, außer bei Tauri: das wäre eine
+# Migration, die geplant werden muss.
+# cooldown: Eine Version muss drei Tage alt sein. Manipulierte Pakete fallen meist vorher auf.
 version: 2
 
 multi-ecosystem-groups:
-  tauri:
+  alles:
     schedule:
       interval: weekly
 
 updates:
-  - package-ecosystem: cargo
-    directory: /apps/editor/src-tauri
-    multi-ecosystem-group: tauri
-    patterns: ['tauri', 'tauri-*']
-    allow:
-      - dependency-name: 'tauri'
-      - dependency-name: 'tauri-*'
-    ignore:
-      - dependency-name: '*'
-        update-types: ['version-update:semver-major']
-
   - package-ecosystem: npm
     directory: /
-    multi-ecosystem-group: tauri
-    patterns: ['@tauri-apps/*']
-    allow:
-      - dependency-name: '@tauri-apps/*'
+    multi-ecosystem-group: alles
+    patterns: ['*']
+    cooldown:
+      default-days: 3
     ignore:
-      - dependency-name: '*'
+      - dependency-name: '@tauri-apps/*'
         update-types: ['version-update:semver-major']
+
+  - package-ecosystem: cargo
+    directory: /apps/editor/src-tauri
+    multi-ecosystem-group: alles
+    patterns: ['*']
+    cooldown:
+      default-days: 3
+    ignore:
+      - dependency-name: 'tauri'
+        update-types: ['version-update:semver-major']
+      - dependency-name: 'tauri-*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    multi-ecosystem-group: alles
+    patterns: ['*']
+    cooldown:
+      default-days: 3

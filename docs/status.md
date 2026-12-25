@@ -2383,3 +2383,11 @@ Meldungen zu `glib` und `tao` aus der Sicherheitshärtung sind damit erledigt, e
 `zvariant_derive`, nur Linux). Geprüft: alle Tests, Typecheck, echte Tauri-App unter Linux (Xvfb) mit
 Öffnen, Base64, Ändern, Speichern, Einstellungen. Offen: Lauf unter echtem Windows; ob Dependabot die
 Gruppe wie gewünscht als eine PR anlegt, zeigt erst der erste Lauf auf `main`.
+
+## Nachtrag 2026-12-25 — Alles aktuell
+
+Versionen siehe `docs/entscheidungen.md`. Am Anwendungscode war keine Änderung nötig. Geprüft unter
+Node 26: Core 461, Editor 480, Rust 24, Typecheck; Oberfläche alt gegen neu in allen 7 Themes
+pixelgleich; echte Tauri-App unter Linux (Xvfb). Der Bildvergleich lädt den zur playwright-Version
+passenden Browser jetzt selbst nach, sonst scheiterte jede playwright-Aktualisierung am Container.
+Offen: Lauf unter echtem Windows; drei nicht mehr gepflegte Rust-Pakete (nur Linux, über Tauri).
