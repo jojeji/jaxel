@@ -11,6 +11,8 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-25
+
 ### Behoben
 
 - Beim Wechsel zwischen Tabs und zwischen Baum und Quelltext bleibt die Scrollposition des Baums
