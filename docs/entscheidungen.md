@@ -1360,3 +1360,18 @@ angehoben, müssen Tag und Digest des Containers mitgezogen werden.
 **Toleranz fast null** (`threshold: 0.01`, `vite.config.ts`): Mit der Standardtoleranz blieb eine
 absichtlich geänderte Hintergrundfarbe (`#1e1e1e` → `#191e24`) unbemerkt; jetzt schlägt genau das
 betroffene Theme an. Möglich ist das nur, weil die Umgebung feststeht.
+
+## 2026-12-25 — Sicherheitshärtung und wöchentlicher Abhängigkeits-Scan
+
+1. **Scan statt großer Werkzeuge:** `security.yml` prüft npm- und Rust-Pakete wöchentlich, bei PRs
+   mit geänderten Abhängigkeiten und auf Knopfdruck. Rot wird er nur bei echten Lücken; „nicht mehr
+   gepflegt“ und „unsound“ bleiben Warnungen, weil sie derzeit indirekt über Tauri hereinkommen.
+2. **Content-Security-Policy an** (`tauri.conf.json`): nur eigener Code, eigene Styles, eigene und
+   `data:`-Bilder. Wer künftig externe Quellen, `<style>`-Blöcke oder `style`-Attribute in HTML
+   einbaut, muss sie dort erlauben. Gilt nur für die gebaute App, nicht für `npm run dev`.
+3. **Fremde GitHub-Actions auf Commit-SHA festgeschrieben**, Rust wird über das vorinstallierte
+   `rustup` eingerichtet. Folge: Action-Updates kommen nicht mehr von selbst.
+4. **Dekodierte Base64-Dateien** entstehen mit Rechten 0600, überschreiben nie etwas und werden beim
+   Start nach 24 Stunden gelöscht. Sofort löschen geht nicht, der Betrachter braucht sie noch.
+5. **Bewusst nicht:** Dateizugriff der Oberfläche einschränken — ein Editor muss frei gewählte Dateien
+   lesen und schreiben können.

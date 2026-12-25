@@ -2366,3 +2366,11 @@ Neuer Workflow `visual.yml` (siehe `docs/entscheidungen.md`). Die sieben Referen
 aus dessen Container; der offene Punkt aus dem vorigen Nachtrag ist damit erledigt. Die alten Bilder
 waren vom Juli 2026 und zeigten bei „Hell“ und „Dunkel“ noch die Farben vor dem CI-Theme
 (2026-09-25). Lokal weicht `npm run test:visual` je nach installierten Schriften ab.
+
+## Nachtrag 2026-12-25 — Sicherheitshärtung
+
+Umsetzung siehe `docs/entscheidungen.md`. Aktualisiert: serde_json, tokio, url, cookie, rustix,
+event-listener. Geprüft: Rust-Tests (24, davon 2 neu), Oberfläche in Chromium mit der Policy ohne
+Verstöße und pixelgleich, echte Tauri-App unter Linux (Xvfb): Datei öffnen, Base64 öffnen, ändern,
+speichern, Aufräumen beim Start. Offen: Lauf unter echtem Windows (WebView2); `glib` und `tao` haben
+Meldungen („unsound“), die erst mit neueren Tauri-Versionen verschwinden.

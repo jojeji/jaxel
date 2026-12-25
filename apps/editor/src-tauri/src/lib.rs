@@ -208,6 +208,53 @@ fn open_parent_folder(path: String) -> Result<String, InvokeError> {
     Ok(parent.to_string_lossy().into_owned())
 }
 
+const DECODED_PREFIX: &str = "jaxel-decoded-";
+/// Younger decoded files stay: a viewer may still have them open.
+const DECODED_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// Creates a new file only the current user can read (decoded content may be an invoice). The
+/// temp directory is shared on Linux; `create_new` also refuses a file or symlink somebody else
+/// placed there. On Windows the temp directory already belongs to the user.
+fn write_private_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)?.write_all(bytes)
+}
+
+/// `jaxel-decoded-<digits>.<extension>` — exactly what `open_decoded_file` writes.
+fn is_decoded_file_name(name: &str) -> bool {
+    name.strip_prefix(DECODED_PREFIX)
+        .and_then(|rest| rest.split_once('.'))
+        .is_some_and(|(stamp, extension)| {
+            !stamp.is_empty()
+                && stamp.chars().all(|c| c.is_ascii_digit())
+                && !extension.is_empty()
+                && extension.chars().all(|c| c.is_ascii_alphanumeric())
+        })
+}
+
+/// Best effort: deletes Jaxel's own decoded files older than `max_age` from `directory`.
+fn remove_old_decoded_files(directory: &Path, max_age: std::time::Duration) {
+    let Ok(entries) = std::fs::read_dir(directory) else { return };
+    for entry in entries.flatten() {
+        if !entry.file_name().to_str().is_some_and(is_decoded_file_name) {
+            continue;
+        }
+        // DirEntry::metadata does not follow symlinks.
+        let is_old = entry.metadata().is_ok_and(|metadata| {
+            metadata.is_file()
+                && metadata.modified().is_ok_and(|time| time.elapsed().is_ok_and(|age| age >= max_age))
+        });
+        if is_old {
+            if let Err(error) = std::fs::remove_file(entry.path()) {
+                log::warn!("Alte Base64-Temp-Datei nicht gelöscht ({}): {error}", entry.path().display());
+            }
+        }
+    }
+}
+
 /// Base64-Decode-Ansicht (docs/entscheidungen.md 2026-07-18): writes decoded binary content
 /// to a temp file and hands it to the OS default application (PDF viewer, image viewer, …).
 /// The frontend sends base64 (not raw bytes) because invoke serializes arguments as JSON.
@@ -229,9 +276,9 @@ fn open_decoded_file(data_base64: String, extension: String) -> Result<String, I
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    let path = std::env::temp_dir().join(format!("jaxel-decoded-{stamp}.{safe_ext}"));
+    let path = std::env::temp_dir().join(format!("{DECODED_PREFIX}{stamp}.{safe_ext}"));
 
-    std::fs::write(&path, bytes).map_err(|e| {
+    write_private_file(&path, &bytes).map_err(|e| {
         log::error!("open_decoded_file: Temp-Datei fehlgeschlagen ({}): {e}", path.display());
         InvokeError::from(format!("error.tempFileFailed|{e}"))
     })?;
@@ -397,6 +444,7 @@ pub fn run() {
                 window = window.data_directory(data_directory);
             }
             window.build()?;
+            std::thread::spawn(|| remove_old_decoded_files(&std::env::temp_dir(), DECODED_MAX_AGE));
             log::info!(
                 "Jaxel {} gestartet ({} {})",
                 app.package_info().version,
@@ -412,9 +460,50 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{find_fixed_webview2_runtime, portable_data_directory};
+    use super::{
+        find_fixed_webview2_runtime, is_decoded_file_name, portable_data_directory, remove_old_decoded_files,
+        write_private_file,
+    };
     use std::fs;
     use std::path::{Path, PathBuf};
+
+    #[test]
+    fn decoded_files_are_private_and_never_overwrite() {
+        let path = std::env::temp_dir().join(format!("jaxel-private-test-{}", std::process::id()));
+        let _ = fs::remove_file(&path);
+        write_private_file(&path, b"a").unwrap();
+        assert!(write_private_file(&path, b"b").is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"a");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn cleanup_removes_only_old_decoded_files() {
+        for name in ["jaxel-decoded-.pdf", "jaxel-decoded-12a.pdf", "jaxel-decoded-12", "jaxel-decoded-12.a/b", "x.pdf"] {
+            assert!(!is_decoded_file_name(name), "{name}");
+        }
+        let root = std::env::temp_dir().join(format!("jaxel-cleanup-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("jaxel-decoded-5.pdf")).unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+        for name in ["jaxel-decoded-1.pdf", "rechnung.pdf"] {
+            fs::File::create(root.join(name)).unwrap().set_modified(old).unwrap();
+        }
+        fs::write(root.join("jaxel-decoded-2.pdf"), "").unwrap();
+
+        remove_old_decoded_files(&root, std::time::Duration::from_secs(3600));
+
+        assert!(!root.join("jaxel-decoded-1.pdf").exists());
+        for kept in ["jaxel-decoded-2.pdf", "jaxel-decoded-5.pdf", "rechnung.pdf"] {
+            assert!(root.join(kept).exists(), "{kept}");
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn detects_published_portable_executable_by_name() {

@@ -11,6 +11,13 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+### Sicherheit
+
+- Aus Base64 dekodierte Dateien (etwa PDFs) sind im Temp-Ordner nur noch für den eigenen Benutzer
+  lesbar. Jaxel löscht sie beim Start, sobald sie älter als 24 Stunden sind.
+- Die Oberfläche darf nur noch mitgelieferten Code ausführen (Content-Security-Policy).
+- Rust-Bibliotheken mit bekannten Sicherheitsmeldungen aktualisiert.
+
 ## [0.15.1] - 2026-12-24
 
 ### Geändert
