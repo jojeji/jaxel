@@ -1485,7 +1485,7 @@ describe("Fokus-Ansicht ab Knoten", () => {
 
     expect(screen.queryByText("person — sample.xml", { selector: ".tab__label" })).not.toBeInTheDocument();
     expect(await screen.findByText("catalog")).toBeInTheDocument();
-    expect(screen.getAllByText("person")).toHaveLength(2);
+    expect(screen.getAllByText("person", { selector: ".tree-row__name" })).toHaveLength(2);
   });
 
   it("Loeschen des Fokus-Knotens refokussiert automatisch eine Ebene hoeher", async () => {
@@ -1650,6 +1650,113 @@ describe("Tabs (mehrere Dokumente)", () => {
       await screen.findByRole("region", { name: "Quelltext" });
       fireEvent.keyDown(window, { key: "u", ctrlKey: true });
       await waitFor(() => expect(treeElement().scrollTop).toBe(2200));
+    });
+  });
+
+  describe("Suche je Tab", () => {
+    const file = (prefix: string): string =>
+      `<${prefix}>${Array.from({ length: 10 }, (_, i) => `<${prefix}item>${i}</${prefix}item>`).join("")}</${prefix}>`;
+    const FILES: Record<string, string> = { "/fake/s-a.xml": file("aaa"), "/fake/s-b.xml": file("bbb") };
+    const query = () => screen.getByPlaceholderText("Suchbegriff…");
+    const count = () => document.querySelector(".search-panel__count")!.textContent;
+    const selected = () =>
+      [...document.querySelectorAll(".tree-row--selected .tree-row__preview")].map((el) => el.textContent);
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 300)); // länger als die Live-Suche wartet
+
+    async function openFiles() {
+      const fallback = vi.mocked(invoke).getMockImplementation()!;
+      vi.mocked(invoke).mockImplementation(async (cmd, args) => {
+        const content = cmd === "read_text_file" ? FILES[(args as { path: string }).path] : undefined;
+        return content ? { content, encoding: "UTF-8", mtimeMs: 1000, size: 100 } : fallback(cmd, args);
+      });
+      const user = userEvent.setup();
+      renderApp();
+      for (const path of Object.keys(FILES)) {
+        vi.mocked(open).mockResolvedValueOnce(path);
+        await user.click(screen.getAllByRole("button", { name: "Datei öffnen…" })[0]!);
+        await screen.findByText(path.split("/").pop()!, { selector: ".tab__label" });
+      }
+      const showTab = (name: string) => user.click(screen.getByText(name, { selector: ".tab__label" }));
+      await showTab("s-a.xml");
+      return { user, showTab };
+    }
+    async function searchThird(user: ReturnType<typeof userEvent.setup>, text: string) {
+      fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+      await user.type(query(), text);
+      await user.keyboard("{Enter}");
+      for (const expected of ["2/10", "3/10"]) {
+        await settle();
+        await user.click(screen.getByRole("button", { name: "Weiter" }));
+        await settle();
+        expect(count()).toBe(expected);
+      }
+    }
+
+    it("'Weiter' zählt auch bei langsamem Klicken weiter, statt wieder bei Treffer 1 zu beginnen", async () => {
+      const { user } = await openFiles();
+      await searchThird(user, "aaaitem");
+      expect(selected()).toEqual(["2"]);
+    });
+
+    it("Suchbegriff, Trefferposition, Filter und Auswahl sind nach dem Zurückwechseln wieder da", async () => {
+      const { user, showTab } = await openFiles();
+      await searchThird(user, "aaaitem");
+      await user.click(screen.getByRole("checkbox", { name: "Filtern" }));
+      await showTab("s-b.xml");
+      expect(query()).toHaveValue("");
+      expect(screen.getByRole("checkbox", { name: "Filtern" })).not.toBeChecked();
+      await user.type(query(), "bbbitem");
+      await waitFor(() => expect(count()).toBe("1/10"));
+
+      await showTab("s-a.xml");
+      for (const wait of [async () => {}, settle]) {
+        await wait();
+        expect(query()).toHaveValue("aaaitem");
+        expect(count()).toBe("3/10");
+        expect(screen.getByRole("checkbox", { name: "Filtern" })).toBeChecked();
+        expect(selected()).toEqual(["2"]);
+      }
+      await showTab("s-b.xml");
+      expect(query()).toHaveValue("bbbitem");
+    });
+
+    it("sucht nach einer Dokumentänderung neu und bleibt an der Stelle", async () => {
+      const { user } = await openFiles();
+      await searchThird(user, "aaaitem");
+      fireEvent.keyDown(document.body, { key: "Delete" }); // Treffer 3 löschen
+      await waitFor(() => expect(count()).toBe("3/9"));
+      await user.click(screen.getByRole("button", { name: "Weiter" }));
+      expect(selected()).toEqual(["4"]);
+    });
+
+    it("bleibt beim Springen im gewählten Unterbaum", async () => {
+      const { user } = await openFiles();
+      await user.click(screen.getByText("aaa", { selector: ".tree-row__name" }));
+      fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+      await user.click(screen.getByRole("checkbox", { name: "Nur im ausgewählten Unterbaum" }));
+      await user.type(query(), "aaaitem");
+      await user.keyboard("{Enter}");
+      await settle();
+      expect(count()).toBe("1/10");
+    });
+
+    it("Schließen der Suche in einem Tab lässt die des anderen bestehen, ohne ihn gefiltert zu lassen", async () => {
+      const { user, showTab } = await openFiles();
+      fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+      await user.click(screen.getByRole("checkbox", { name: "Filtern" }));
+      await user.type(query(), "aaaitem");
+      await waitFor(() => expect(count()).toBe("1/10"));
+      await user.clear(query());
+      await user.type(query(), "aaa");
+      await user.selectOptions(screen.getByRole("combobox"), "value"); // kein Treffer: Baum leer
+      await waitFor(() => expect(document.querySelectorAll(".tree-row")).toHaveLength(0));
+      await showTab("s-b.xml");
+      await user.click(query());
+      await user.keyboard("{Escape}");
+      await showTab("s-a.xml");
+      expect(document.querySelectorAll(".tree-row").length).toBeGreaterThan(0);
+      fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+      expect(query()).toHaveValue("aaa");
     });
   });
 
