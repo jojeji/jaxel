@@ -369,6 +369,9 @@ an der Baumzeile bzw. neben dem Attributwert im Attribute-Panel:
   ist es XML oder JSON, kann es direkt **als neuer Tab** geöffnet werden (ein eigenständiges,
   unbenanntes Dokument ohne Verbindung zur Quelle). Binärinhalte (PDF, Bilder, ZIP …) werden
   als temporäre Datei gespeichert und im Standardprogramm des Systems geöffnet.
+- Extern geöffnete Dateien (z. B. PDFs) legt die Desktop-App im Temp-Ordner ab, lesbar nur für deinen
+  Benutzer. Beim Start löscht Jaxel alle, die älter als 24 Stunden sind. Willst du eine behalten,
+  speichere sie im Betrachter an einem anderen Ort.
 - **Kontextmenü → „Base64 dekodieren"** funktioniert auf jedem Knoten mit Wert — auch
   dann, wenn die automatische Erkennung kein Badge zeigt (z. B. bei sehr kurzen Inhalten).
 - Das Dekodieren ist eine **reine Ansicht**: Änderungen daran fließen nicht in das
