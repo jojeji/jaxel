@@ -15,6 +15,15 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 - Beim Wechsel zwischen Tabs und zwischen Baum und Quelltext bleibt die Scrollposition des Baums
   erhalten. Bisher sprang der Baum an den Anfang.
+- „Weiter“ und „Zurück“ in der Suche sprangen bei normalem Klicktempo immer wieder auf die ersten
+  Treffer. Jetzt geht es zuverlässig von Treffer zu Treffer.
+- Nach einer Änderung am Dokument bleibt die Suche an ihrer Stelle, statt bei Treffer 1 zu beginnen.
+- „Nur im ausgewählten Unterbaum“ verengt sich beim Springen nicht mehr auf den Treffer selbst.
+
+### Geändert
+
+- Jeder Tab behält seine eigene Suche (Suchbegriff, Optionen, Treffer, Filter) und seine Auswahl.
+- Die Trefferliste reagiert in großen Dateien deutlich schneller.
 
 ### Sicherheit
 

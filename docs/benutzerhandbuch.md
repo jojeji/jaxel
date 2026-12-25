@@ -94,7 +94,8 @@ punktuell bearbeiten und Knotenpfade kopieren müssen.
 - **Öffnen über Dateiverknüpfung**: Ist Jaxel das Standardprogramm für XML-/JSON-/`.ext`-Dateien, wird
   das Fenster beim Öffnen einer Datei automatisch sichtbar gemacht und in den Vordergrund geholt.
   Das gilt auch, wenn Jaxel bereits läuft oder zuvor minimiert war.
-- **Position bleibt**: Jeder Tab merkt sich, was aufgeklappt ist und wohin du gescrollt hast.
+- **Position bleibt**: Jeder Tab merkt sich, was aufgeklappt und ausgewählt ist, wohin du gescrollt
+  hast und wonach du gesucht hast.
 - **Viele Tabs**: Bei Überlauf erscheinen Randpfeile statt eines überlagernden Scrollbalkens.
   Mausrad und `Shift`+Mausrad blättern horizontal. Die Tab-Übersicht mit Listenbutton erlaubt
   Suche, direkte Aktivierung und Einzel-Schließen; `Strg+P` öffnet sie ebenfalls.
@@ -310,6 +311,9 @@ fokussiert ist. Ist die Suche bereits offen, markiert `Strg+F` den vorhandenen S
 sodass direktes Tippen ihn ersetzt, ohne Optionen oder Treffer zurückzusetzen. Ein geöffneter
 Entscheidungsdialog behält dagegen bewusst den Fokus.
 
+- **Eine Suche je Tab**: Suchbegriff, Optionen, Treffer und Filter gehören zum Tab und sind nach
+  einem Wechsel wieder da. Schließen beendet nur die Suche des aktuellen Tabs. Ist das Suchpanel
+  geschlossen, wird kein Tab gefiltert.
 - **Scope**: Alles, nur Namen, nur Werte oder nur Attribute; optional Groß-/Kleinschreibung
   und Regex.
 - **Live-Suche**: Ab drei Zeichen aktualisiert sich die Trefferliste beim Tippen oder Einfügen
@@ -318,7 +322,8 @@ Entscheidungsdialog behält dagegen bewusst den Fokus.
   ebenfalls automatisch. Ein ungültiger Regex zeigt eine Fehlermeldung, lässt aber die letzten
   gültigen Treffer sichtbar.
 - **Nur im ausgewählten Unterbaum**: schränkt die Suche (und „Alle ersetzen") auf den im Baum
-  gerade ausgewählten Knoten samt Nachfahren ein — folgt live der aktuellen Auswahl, ohne
+  gerade ausgewählten Knoten samt Nachfahren ein — folgt live der aktuellen Auswahl (ein Sprung zu
+  einem Treffer ändert den Bereich nicht), ohne
   Auswahl deaktiviert. In einer Fokus-Ansicht (siehe oben) bezieht sich „Alles" ohnehin nur auf
   den fokussierten Unterbaum.
 - **Trefferliste**: alle Treffer erscheinen als Tabelle (Pfad-Spalte, Treffer-Spalte) mit ihrem
@@ -346,8 +351,7 @@ Entscheidungsdialog behält dagegen bewusst den Fokus.
   Hintergrund erhalten); `Strg+F` schaltet wieder aktiv auf den Suchen-Tab. Der Button „Suchen“ in
   der Toolbar (und im Menü „Ansicht“) wechselt hier zwischen Suchen- und Eigenschaften-Tab, am
   unteren Rand blendet er das Suchpanel ein und aus. Größe, Breite und die
-  gewählte Seite werden gemerkt. Das Umschalten der Seite selbst startet dagegen eine neue,
-  leere Suche.
+  gewählte Seite werden gemerkt, und die Suche bleibt beim Umschalten der Seite erhalten.
 
 ## Status- und Fehlermeldungen
 

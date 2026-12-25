@@ -2399,3 +2399,11 @@ unverändert. Offen: Lauf unter echtem Windows; drei nicht mehr gepflegte Rust-P
 Umsetzung und Messwerte siehe `docs/entscheidungen.md`. Zwei neue Tests, die ohne die Lösung
 fehlschlagen. Geprüft auch in der echten Tauri-App unter Linux. Offen: Wird eine Datei extern geändert
 und neu geladen, wurde die Scrollposition nicht untersucht.
+
+## Nachtrag 2026-12-25 — Suche und Auswahl je Tab
+
+Umsetzung und Messwerte siehe `docs/entscheidungen.md`. Fünf neue Tests, die gegen den alten Code alle
+fehlschlagen; ein bestehender zählt jetzt nur Baumzeilen, weil die erhaltene Auswahl zusätzlich im
+Breadcrumb steht. Annahme: Beim Umschalten der Suchleiste (unten/rechts) bleibt die Suche jetzt
+ebenfalls erhalten. Bewusst nicht je Tab: ob das Suchpanel offen ist. Geprüft im Browser, nicht in der
+echten Tauri-App.

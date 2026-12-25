@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   computeChanges,
   computePaths,
@@ -92,7 +92,8 @@ import {
 import { buildFilterKeepSet, flattenFiltered } from "./tree/filter.js";
 import { AttributesPanel } from "./panels/AttributesPanel.js";
 import { RightSidebar, type SidebarTab } from "./panels/RightSidebar.js";
-import { SearchPanel } from "./search/SearchPanel.js";
+import { SearchPanel, createSearchMemory, type SearchMemory } from "./search/SearchPanel.js";
+import { useTabState } from "./state/use-tab-state.js";
 import { TabBar } from "./tabs/TabBar.js";
 import { SettingsDialog } from "./settings/SettingsDialog.js";
 import { WelcomeScreen } from "./welcome/WelcomeScreen.js";
@@ -135,6 +136,13 @@ const SOURCE_VIEW_SHORTCUTS: ReadonlySet<ShortcutAction> = new Set(["save", "sav
 const STATUS_TOAST_DURATION_MS = 4_000;
 const ERROR_TOAST_DURATION_MS = 8_000;
 
+/** Anchor of "Nur im ausgewählten Unterbaum", see `searchScope` in App. */
+interface SearchScopeAnchor {
+  nodeId: string | null;
+  heldAt: string | null;
+}
+const NO_SEARCH_SCOPE: SearchScopeAnchor = { nodeId: null, heldAt: null };
+
 /** `host` is injectable so tests can drive the app as VS Code would (App.vscode.test.tsx);
  * production always uses the host detected at startup. */
 export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React.ReactElement {
@@ -168,7 +176,6 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     () => new Set(docs.filter((d) => d.isDirty).map((d) => d.filePath)),
     [docs],
   );
-  const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
   /** Expanded nodes per tab, keyed by the tab's stable `id` (not its key, which "Speichern unter",
    * conversion and reload change). A tab without an entry shows just its root expanded. */
   const [expandedByTab, setExpandedByTab] = useState<ReadonlyMap<string, ReadonlySet<string>>>(() => new Map());
@@ -205,20 +212,25 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     if (!memory) treeMemories.set(tabId, (memory = createTreeViewMemory()));
     return memory;
   }
-  // Reveal request and tree filter belong to the tab they were made in. Bound to its id they are
-  // off from the very first render after a tab switch — one render with the other tab's values
-  // would shorten the tree for a moment, and the browser would clamp its scroll position.
+  // Reveal request, selection and tree filter belong to the tab they were made in. Bound to its id
+  // they are right from the very first render after a tab switch — one render with the other tab's
+  // values would shorten the tree for a moment, and the browser would clamp its scroll position.
   const activeTabId = activeTab?.id ?? null;
   const [reveal, setReveal] = useState<{ tabId: string | null; nodeId: string } | null>(null);
   const revealNodeId = reveal?.tabId === activeTabId ? (reveal?.nodeId ?? null) : null;
   const setRevealNodeId = (nodeId: string): void => setReveal({ tabId: activeTabId, nodeId });
-  const [filter, setFilter] = useState<{ tabId: string | null; matches: SearchMatch[] } | null>(null);
-  /** null = filter off; otherwise the current search matches the tree is reduced to. */
-  const filterMatches = filter?.tabId === activeTabId ? (filter?.matches ?? null) : null;
-  const setFilterMatches = useCallback(
-    (matches: SearchMatch[] | null): void => setFilter(matches && { tabId: activeTabId, matches }),
-    [activeTabId],
-  );
+  const [selection, setSelection, forgetSelections] = useTabState<Selection>(activeTabId, EMPTY_SELECTION);
+  const [storedFilter, setFilterMatches, forgetFilters] = useTabState<SearchMatch[] | null>(activeTabId, null);
+  /** null = filter off; otherwise the current search matches the tree is reduced to. Off as well
+   * while the bottom search bar is closed: its checkbox would not be there to switch it off. */
+  const filterMatches = searchDockSide === "right" || searchOpen ? storedFilter : null;
+  /** What each tab's search remembers, by tab id. Mutable on purpose (see SearchMemory). */
+  const [searchMemories] = useState(() => new Map<string, SearchMemory>());
+  function searchMemoryOf(tabId: string): SearchMemory {
+    let memory = searchMemories.get(tabId);
+    if (!memory) searchMemories.set(tabId, (memory = createSearchMemory()));
+    return memory;
+  }
   const [dragOver, setDragOver] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   /** A pending "extern geändert" question, bound to the DOCUMENT (its CommandBus), not to a
@@ -544,11 +556,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     });
   }
 
-  // Selection is deliberately NOT kept per tab: a switch always starts with nothing selected.
   useEffect(() => {
-    setSelection(EMPTY_SELECTION);
     setEditingField(null);
-    setFilter(null);
   }, [activeTabId]);
 
   /**
@@ -660,12 +669,21 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
    * to the whole document while the checkbox stayed ticked (docs/entscheidungen.md 2026-07-18 #2:
    * the scope only falls back when there is no selection). So while a filter is active, an
    * emptied selection keeps the anchor; without a filter, "nothing selected" clears it.
+   *
+   * A jump to a match selects that match, but is not the user picking a new subtree: `heldAt` is
+   * the match such a jump went to, and while it stays selected the anchor stays where it was.
+   * Otherwise the first jump would narrow the search to the match itself.
    */
-  const [searchScopeId, setSearchScopeId] = useState<string | null>(null);
+  const [searchScope, setSearchScope, forgetSearchScopes] = useTabState<SearchScopeAnchor>(activeTabId, NO_SEARCH_SCOPE);
+  const searchScopeId = searchScope.nodeId;
   useEffect(() => {
-    if (selectedRow) setSearchScopeId(selectedRow.node.id);
-    else if (!filterMatches) setSearchScopeId(null);
-  }, [selectedRow, filterMatches]);
+    if (selectedRow) {
+      const id = selectedRow.node.id;
+      setSearchScope((scope) =>
+        id === scope.heldAt || (id === scope.nodeId && scope.heldAt === null) ? scope : { nodeId: id, heldAt: null },
+      );
+    } else if (!filterMatches) setSearchScope(NO_SEARCH_SCOPE);
+  }, [selectedRow, filterMatches, setSearchScope]);
   const searchScopeNode = useMemo(
     () => (searchScopeId && root ? findNodeById(root, searchScopeId) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- revision invalidates after mutations
@@ -1319,7 +1337,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
       }
       return;
     }
-    setSearchOpen((prevOpen) => !prevOpen);
+    if (searchOpen) handleSearchClose();
+    else setSearchOpen(true);
   }
 
   /** Runs an App-Aktion from actions.ts, if its enabled rule allows it right now. Every entry point
@@ -1568,8 +1587,9 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     return findAll(resolveSearchRoot(root, subtreeOnly), options);
   }
 
-  function handleNavigate(match: SearchMatch): void {
+  function handleNavigate(match: SearchMatch, keepScope: boolean): void {
     if (!activeDoc) return;
+    if (keepScope) setSearchScope((scope) => ({ ...scope, heldAt: match.node.id }));
     selectAndReveal(match.node);
   }
 
@@ -1586,7 +1606,8 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     }
   }
 
-  /** Bottom dock: closing really ends the session (unmounts, clears the tree filter).
+  /** Bottom dock: closing really ends this tab's session (forgets it, clears the tree filter);
+   * other tabs keep theirs for the next time the search is opened there.
    * Right dock: closing just switches the sidebar back to the attributes tab — the search
    * component stays mounted in the background with its query/matches intact. */
   function handleSearchClose(): void {
@@ -1595,6 +1616,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
       return;
     }
     setFilterMatches(null);
+    if (activeTabId !== null) searchMemories.delete(activeTabId);
     setSearchOpen(false);
   }
 
@@ -1661,11 +1683,17 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
     copyPath(selectedRow.node, kind);
   }
 
-  /** Closes tabs and forgets what was remembered for them (`expandedByTab`, `treeMemories`) —
-   * otherwise the maps would grow forever across a long session of opening/closing tabs. */
+  /** Closes tabs and forgets what was remembered for them (expanded nodes, scroll position,
+   * selection, search) — otherwise the maps would grow forever across a long session of opening/closing tabs. */
   function closeTabsAndForgetView(keys: string[]): void {
     const closedIds = tabs.filter((tab) => keys.includes(tab.key)).map((tab) => tab.id);
-    for (const id of closedIds) treeMemories.delete(id);
+    for (const id of closedIds) {
+      treeMemories.delete(id);
+      searchMemories.delete(id);
+    }
+    forgetSelections(closedIds);
+    forgetFilters(closedIds);
+    forgetSearchScopes(closedIds);
     setExpandedByTab((byTab) => {
       const next = new Map(byTab);
       for (const id of closedIds) next.delete(id);
@@ -1994,7 +2022,9 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
         // Two tabs on the same document (full view + a focus tab) must each get their own
         // independent search session too, hence keying on the tab, not the file path — on its
         // stable id, so "Speichern unter" (same nodes, new key) keeps the search and its filter.
+        // `memory` brings the tab's own search back when it is shown again.
         key={activeTab.id}
+        memory={searchMemoryOf(activeTab.id)}
         onSearch={handleSearch}
         onNavigate={handleNavigate}
         onReplaceAll={handleReplaceAllInternal}
@@ -2006,7 +2036,7 @@ export function App({ host = getJaxelHost() }: { host?: JaxelHost } = {}): React
         focusRequest={searchFocusRequest}
         hasSelection={searchScopeNode !== null}
         selectedNodeId={searchScopeNode?.id ?? null}
-        documentRevision={revision}
+        documentVersion={`${root?.id}:${revision}`}
         readOnly={readOnly}
         dockSide={dock}
         onToggleDock={handleToggleSearchDock}

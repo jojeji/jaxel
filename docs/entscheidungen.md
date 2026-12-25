@@ -1427,3 +1427,19 @@ betroffene Theme an. Möglich ist das nur, weil die Umgebung feststeht.
    Baum, und der Browser setzt die Position zurück.
 5. **React Compiler nicht:** Er setzt unveränderliche Daten voraus, Commands ändern den Baum aber
    direkt. Auswahl und Suche beginnen nach einem Tabwechsel weiterhin neu.
+
+## 2026-12-25 — Suche und Auswahl je Tab (PO)
+
+Ersetzt den Satz „Auswahl und Suche beginnen nach einem Tabwechsel weiterhin neu“ im Eintrag davor.
+
+1. **Suche, Filter, Unterbaum-Anker und Auswahl gehören zum Tab** (`state/use-tab-state.ts`,
+   `SearchMemory` in `search/SearchPanel.tsx`). Schließen beendet nur die Suche des aktuellen Tabs;
+   bei geschlossenem Suchpanel ist kein Tab gefiltert.
+2. **Neu gesucht wird nur, wenn sich etwas geändert hat, wovon das Ergebnis abhängt** (Begriff,
+   Optionen, Unterbaum, Dokumentstand). Die Auswahl zählt nur bei „Nur im ausgewählten Unterbaum“.
+   Vorher löste jeder Sprung zu einem Treffer eine neue Suche aus und setzte sie auf Treffer 1 zurück.
+3. **Ein Sprung zu einem Treffer verschiebt den Unterbaum-Anker nicht.**
+4. **`<Activity>` erneut gemessen und verworfen:** 188 statt 157 MB bei 4 Dateien mit je 25.000
+   Treffern, ohne schnelleren Tabwechsel.
+5. **Pfade der Trefferliste werden gemerkt:** Tabwechsel mit Suche 53 statt 120 ms Rechenzeit (ohne
+   gemerkte Suche: 44 ms).

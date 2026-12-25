@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLineDown, ArrowLineRight } from "@phosphor-icons/react";
 import type { DocNode, PathSegment, SearchMatch, SearchOptions, SearchScope } from "@jaxel/core";
 import { truncatePathLabels } from "@jaxel/core";
@@ -33,9 +33,51 @@ const PATH_CELL_PADDING_PX = 44;
 
 type CopyPathKind = "indexed" | "static" | "full";
 
+/** What a tab's search remembers while it is not on screen. Owned by App (one per tab), read when
+ * the panel mounts and written by it directly: none of it needs a re-render of App. */
+export interface SearchMemory {
+  query: string;
+  scope: SearchScope;
+  caseSensitive: boolean;
+  useRegex: boolean;
+  filterOn: boolean;
+  subtreeOnly: boolean;
+  replacement: string;
+  matches: SearchMatch[];
+  currentIndex: number;
+  /** The query string `matches` was computed for — lets Enter tell "still browsing the same
+   * result list" apart from "query changed, this Enter must start a fresh search". */
+  searchedQuery: string | null;
+  /** Everything `matches` depends on, document state included. As long as it is unchanged the
+   * matches are still right and coming back to the tab needs no new search. */
+  searchedKey: string | null;
+  /** Paths of the listed matches for one document state. Computing them is slow among many
+   * siblings (it counts same-named ones per row), and the list re-renders on every step. */
+  segments: { documentVersion: string; byMatch: WeakMap<SearchMatch, PathSegment[]> } | null;
+}
+
+export function createSearchMemory(): SearchMemory {
+  return {
+    query: "",
+    scope: "all",
+    caseSensitive: false,
+    useRegex: false,
+    filterOn: false,
+    subtreeOnly: false,
+    replacement: "",
+    matches: [],
+    currentIndex: -1,
+    searchedQuery: null,
+    searchedKey: null,
+    segments: null,
+  };
+}
+
 interface SearchPanelProps {
+  memory: SearchMemory;
   onSearch: (options: SearchOptions, subtreeOnly: boolean) => SearchMatch[];
-  onNavigate: (match: SearchMatch) => void;
+  /** `keepScope`: the search is limited to a subtree, which jumping to a match must not change. */
+  onNavigate: (match: SearchMatch, keepScope: boolean) => void;
   /** Returns how many replacements were made and how many matches were left untouched because
    * they sit in a commented-out subtree (or would break a comment) — reported, not swallowed. */
   onReplaceAll: (
@@ -60,8 +102,8 @@ interface SearchPanelProps {
   hasSelection: boolean;
   /** The selected node identity — changes while `hasSelection` remains true. */
   selectedNodeId: string | null;
-  /** Invalidates live results after a command mutates the active document. */
-  documentRevision: number;
+  /** Invalidates live results: differs after every mutation and after a reload. */
+  documentVersion: string;
   /** A view-only document (JSONL): searching and filtering stay, "Alles ersetzen" is hidden. */
   readOnly?: boolean;
   /** "bottom" = full-width bar under the tree (resizable height); "right" = embedded as a
@@ -97,6 +139,7 @@ function wrapIndex(index: number, offset: number, length: number): number {
  * the existing result list (wrapping), they never touch the tree — only Enter commits the jump.
  */
 export function SearchPanel({
+  memory,
   onSearch,
   onNavigate,
   onReplaceAll,
@@ -108,24 +151,22 @@ export function SearchPanel({
   focusRequest,
   hasSelection,
   selectedNodeId,
-  documentRevision,
+  documentVersion,
   readOnly = false,
   dockSide,
   onToggleDock,
 }: SearchPanelProps): React.ReactElement {
   const { t } = useI18n();
-  const [query, setQuery] = useState("");
-  const [scope, setScope] = useState<SearchScope>("all");
-  const [caseSensitive, setCaseSensitive] = useState(false);
-  const [useRegex, setUseRegex] = useState(false);
-  const [filterOn, setFilterOn] = useState(false);
-  const [subtreeOnly, setSubtreeOnly] = useState(false);
-  const [replacement, setReplacement] = useState("");
-  const [matches, setMatches] = useState<SearchMatch[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(-1);
-  /** The query string `matches` was computed for — lets Enter tell "still browsing the same
-   * result list" apart from "query changed, this Enter must start a fresh search". */
-  const [searchedQuery, setSearchedQuery] = useState<string | null>(null);
+  const [query, setQuery] = useState(memory.query);
+  const [scope, setScope] = useState<SearchScope>(memory.scope);
+  const [caseSensitive, setCaseSensitive] = useState(memory.caseSensitive);
+  const [useRegex, setUseRegex] = useState(memory.useRegex);
+  const [filterOn, setFilterOn] = useState(memory.filterOn);
+  const [subtreeOnly, setSubtreeOnly] = useState(memory.subtreeOnly);
+  const [replacement, setReplacement] = useState(memory.replacement);
+  const [matches, setMatches] = useState<SearchMatch[]>(memory.matches);
+  const [currentIndex, setCurrentIndex] = useState(memory.currentIndex);
+  const [searchedQuery, setSearchedQuery] = useState(memory.searchedQuery);
   const [message, setMessage] = useState<string | null>(null);
   const [panelHeight, setPanelHeight] = useState(getSearchPanelHeight);
   /** Measured panel width, used to size the path column's truncation budget. Starts at
@@ -143,7 +184,35 @@ export function SearchPanel({
     queryRef.current?.select();
   }, [focusRequest]);
 
+  useLayoutEffect(() => {
+    Object.assign(memory, {
+      query,
+      scope,
+      caseSensitive,
+      useRegex,
+      filterOn,
+      subtreeOnly,
+      replacement,
+      matches,
+      currentIndex,
+      searchedQuery,
+    });
+  });
+
+  // The selected node only counts while the search is limited to it. Otherwise every jump to a
+  // match (which selects it) would search again for nothing.
+  const searchKey = JSON.stringify([
+    query,
+    scope,
+    caseSensitive,
+    useRegex,
+    filterOn,
+    subtreeOnly ? selectedNodeId : null,
+    documentVersion,
+  ]);
+
   useEffect(() => {
+    if (memory.searchedKey === searchKey) return;
     const timer = window.setTimeout(() => {
       if (query.length < MIN_SEARCH_QUERY_LENGTH) {
         setMessage(null);
@@ -151,15 +220,16 @@ export function SearchPanel({
         setMatches([]);
         setCurrentIndex(-1);
         onFilterChange(null);
+        memory.searchedKey = searchKey;
         return;
       }
       runSearch(false, false);
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-    // `onSearch` is supplied by App and intentionally changes identity on render; the
-    // document revision and selected node identity are the explicit invalidation signals.
+    // `onSearch` is supplied by App and intentionally changes identity on render; `searchKey`
+    // holds everything the result depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, scope, caseSensitive, useRegex, filterOn, subtreeOnly, hasSelection, selectedNodeId, documentRevision]);
+  }, [memory, searchKey]);
 
   useEffect(() => {
     resultRefs.current[currentIndex]?.scrollIntoView?.({ block: "nearest" });
@@ -192,20 +262,35 @@ export function SearchPanel({
     }
     try {
       const found = onSearch(options, subtreeOnly && hasSelection);
+      memory.searchedKey = searchKey;
       setSearchedQuery(query);
       setMatches(found);
       onFilterChange(filterOn ? found : null);
       if (found.length === 0) {
         setCurrentIndex(-1);
       } else {
-        setCurrentIndex(0);
-        if (navigateToFirst) onNavigate(found[0]!);
+        setCurrentIndex(navigateToFirst || query !== searchedQuery ? 0 : keptIndex(found));
+        if (navigateToFirst) onNavigate(found[0]!, subtreeOnly);
       }
       return found;
     } catch (err) {
       setMessage(toErrorMessage(err));
       return [];
     }
+  }
+
+  /** Where the cursor belongs after the same query ran again (edited document, changed option): on
+   * the match it was on, or, if that one is gone, on the one that took its place. */
+  function keptIndex(found: SearchMatch[]): number {
+    const current = matches[currentIndex];
+    if (!current) return 0;
+    const same = found.findIndex(
+      (match) =>
+        match.node.id === current.node.id &&
+        match.matchedIn === current.matchedIn &&
+        match.attributeName === current.attributeName,
+    );
+    return same >= 0 ? same : Math.min(currentIndex, found.length - 1);
   }
 
   /** Enter: fresh search + jump to match 0 if the query changed since the last search,
@@ -218,7 +303,7 @@ export function SearchPanel({
     const target = matches[currentIndex] ?? matches[0];
     if (!target) return;
     setCurrentIndex(matches.indexOf(target));
-    onNavigate(target);
+    onNavigate(target, subtreeOnly);
   }
 
   /** ArrowUp/ArrowDown: only move the highlighted cursor in the result list, wrapping —
@@ -233,14 +318,14 @@ export function SearchPanel({
     if (found.length === 0) return;
     const next = wrapIndex(currentIndex, offset, found.length);
     setCurrentIndex(next);
-    onNavigate(found[next]!);
+    onNavigate(found[next]!, subtreeOnly);
   }
 
   function goToIndex(index: number): void {
     const match = matches[index];
     if (!match) return;
     setCurrentIndex(index);
-    onNavigate(match);
+    onNavigate(match, subtreeOnly);
   }
 
   function toggleFilter(next: boolean): void {
@@ -289,9 +374,19 @@ export function SearchPanel({
     return match.node.value ?? "";
   }
 
+  function segmentsOf(match: SearchMatch): PathSegment[] {
+    if (memory.segments?.documentVersion !== documentVersion) {
+      memory.segments = { documentVersion, byMatch: new WeakMap() };
+    }
+    const { byMatch } = memory.segments;
+    let segments = byMatch.get(match);
+    if (!segments) byMatch.set(match, (segments = getMatchSegments(match)));
+    return segments;
+  }
+
   /** Full (untruncated) path labels for one match, namespace-stripped per `showNamespaces`. */
   function pathLabels(match: SearchMatch): string[] {
-    return getMatchSegments(match).map((segment) => segmentLabel(segment, showNamespaces));
+    return segmentsOf(match).map((segment) => segmentLabel(segment, showNamespaces));
   }
 
   function pathCellText(labels: string[]): string {
