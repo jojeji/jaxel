@@ -61,3 +61,8 @@ immer als Annahme kennzeichnen und in `docs/status.md` dokumentieren.
    Wissensgraph aktuell bleibt und Stellen im Code wiederauffindbar sind.
 5. Karpathy-Guidelines gelten: keine Features über den Auftrag hinaus, chirurgische Änderungen,
    Annahmen explizit machen, Erfolgskriterien vor der Umsetzung definieren.
+6. **Immer auf den neuesten stabilen Versionen aufbauen.** Vor dem Hinzufügen oder Anheben eines
+   Pakets, Werkzeugs oder einer GitHub-Action die aktuelle Version nachschlagen (`npm view <paket>
+   version`, `cargo info <paket>`) — nie aus dem Gedächtnis und nie vom Schwesterprojekt übernehmen.
+   Keine Vorabversionen, keine ungepflegten Pakete neu aufnehmen. Ausnahmen mit Grund in
+   `docs/entscheidungen.md` festhalten.

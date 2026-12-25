@@ -1387,3 +1387,15 @@ betroffene Theme an. Möglich ist das nur, weil die Umgebung feststeht.
    ihn selbst ändern, ohne Release. Die Installer hängen als Artefakte am Lauf.
 5. **Kein `rust-version` mehr in `Cargo.toml`:** Der Vorlagenwert 1.77.2 hielt Tauri still auf 2.11
    fest. Der Clipboard-Pin auf 2.3 entfällt, er sollte nur zu Tauri 2.11 passen.
+
+## 2026-12-25 — Immer auf den neuesten stabilen Versionen aufbauen (PO)
+
+1. **Regel:** Neue und angehobene Abhängigkeiten nehmen die neueste stabile Version, nachgeschlagen
+   statt aus dem Gedächtnis. Keine Vorabversionen. Ausnahmen brauchen einen Grund in diesem Log.
+   Verbindlich für KI-Agenten über `CLAUDE.md`, Arbeitsweise Punkt 6.
+2. **Anlass:** Zum Projektstart (2026-07-17) wurde React 18 festgelegt, „identisch zu xdp-designer“,
+   obwohl React 19 seit Dezember 2024 stabil war. TypeScript stand auf `^5.5.0`, obwohl 6.0 und 7.0
+   schon erschienen waren.
+3. **Löst ab:** die Festlegung auf React 18 im Kickoff (2026-07-17, Punkt 2). Der übrige Stack bleibt.
+4. **Stand:** React, TypeScript und die GitHub-Actions sind noch nicht angehoben. Annahme: Das folgt
+   nach dem laufenden Windows-Test, damit der getestete Stand auch der veröffentlichte ist.
