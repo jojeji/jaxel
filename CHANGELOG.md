@@ -11,6 +11,11 @@ eine Version wird erst beim PO-Kommando „Release" geschnitten.
 
 ## [Unreleased]
 
+### Sicherheit
+
+- Rust-Bibliothek `zbus` (nur Linux) aktualisiert: Eine fehlerhafte Nachricht eines anderen
+  Programms konnte die Verbindung zwischen zwei Jaxel-Starts lahmlegen (RUSTSEC-2026-0724).
+
 ## [0.16.0] - 2026-12-25
 
 ### Behoben

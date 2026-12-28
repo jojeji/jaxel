@@ -2407,3 +2407,11 @@ fehlschlagen; ein bestehender zählt jetzt nur Baumzeilen, weil die erhaltene Au
 Breadcrumb steht. Annahme: Beim Umschalten der Suchleiste (unten/rechts) bleibt die Suche jetzt
 ebenfalls erhalten. Bewusst nicht je Tab: ob das Suchpanel offen ist. Geprüft im Browser, nicht in der
 echten Tauri-App.
+
+## Nachtrag 2026-12-28 — `zbus` 5.19.1
+
+Fund des wöchentlichen Security-Scans: RUSTSEC-2026-0724 (mittel, Denial of Service, nur Linux; kommt
+über `tauri-plugin-single-instance`). `zbus`/`zbus_macros` auf 5.19.1, das zurückgezogene
+`field-offset` 0.3.7 auf 0.3.8. Von `cargo update` nebenbei umgehängte ältere Unterpakete
+(`windows-sys`, `getrandom`) bewusst zurückgenommen. Weiter offen: drei ungepflegte Crates
+(`zbus_names`, `zvariant`, `zvariant_derive`), ohne verfügbare Korrektur.
